@@ -5,9 +5,23 @@ warning: false
 ---
 
 ```{r}
+library(tidyverse)
+library(dplyr)
+library(readxl)
+library(lme4)
+library(broom)
+library(ggplot2)
+library(cowplot)
+```
+
+```{r}
 ts = readxl::read_xlsx("data/mancha_alvo_parcelas.xlsx")
 
 ts$prod = ts$prod*15
+
+ts = ts %>% 
+  filter(!is.na(indice_intensidade)) %>% 
+  filter(!is.na(prod))
 ```
 
 ```{r}
@@ -35,17 +49,15 @@ ts %>%
 library(lme4)
 
 model1 = lmer(prod ~ indice_intensidade + (1|ensaio_id), data = ts)
-summary(model1)
-confint(model1)
 
 model2 <- lmer(prod ~ indice_intensidade + (1 + indice_intensidade | ensaio_id), data = ts)
 
 model2b <- lmer(prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id), data = ts)
 
-model2b <- lmer(prod ~ indice_intensidade + (1 | ensaio_id) + (0 + indice_intensidade | ensaio_id), data = ts)
+model2c <- lmer(prod ~ indice_intensidade + (1 | ensaio_id) + (0 + indice_intensidade | ensaio_id), data = ts)
 
 
-anova(model1, model2b, model2)  # refaz com ML automaticamente; o teste é conservador para variâncias
+anova(model1, model2, model2b, model2c)  # refaz com ML automaticamente; o teste é conservador para variâncias
 
 AIC(model1, model2b, model2)
 summary(model2)
@@ -56,4 +68,6649 @@ ranef(model2)       # só os desvios de cada ensaio
 summary(model2b)
 
 confint(model2b)
+```
+
+
+```{r}
+library(minpack.lm)
+sev_res = ts %>%
+  filter(tratamento == "Testemunha")
+  
+
+sev_r = sev_res$sev_final
+Fx_res = environment(ecdf(sev_r))$y
+x_res = environment(ecdf(sev_r))$x/100
+
+summary(nlsLM(Fx_res ~ pbeta(x_res, shape1, shape2, log = FALSE) ,
+      start = c(shape1 = 1, shape2 = 1),
+      control = nls.lm.control(maxiter = 1000)))
+
+ks.test(Fx_res,pbeta(x_res,1.20474,3.81213))
+
+sev_res |> 
+  ggplot(aes(indice_intensidade))+
+  geom_histogram(color = "white", bins = 12, fill = "steelblue")+
+  theme_bw()
+
+
+shapiro.test(sev_res$indice_intensidade)
+
+summary(sev_res$indice_intensidade)
+
+
+Fx =environment(ecdf(-sev_res$indice_intensidade))$y
+x = environment(ecdf(-sev_res$indice_intensidade))$x
+
+idx = nlsLM(Fx ~ pgamma(x,
+                    shape, rate,log = FALSE) ,
+      start = c(shape = 0.1, rate = 0.1),
+      control = nls.lm.control(maxiter = 1024))
+
+summary(idx)
+```
+```{r}
+# ============================================================
+# 1. PACOTES
+# ============================================================
+
+library(dplyr)
+library(ggplot2)
+library(gamlss)
+library(gamlss.dist)
+
+
+# ============================================================
+# 2. PREPARAÇÃO DOS DADOS
+# ============================================================
+
+dados_dist <- sev_res %>%
+  filter(is.finite(indice_intensidade)) %>%
+  transmute(
+    indice_intensidade = as.numeric(indice_intensidade)
+  )
+
+y <- dados_dist$indice_intensidade
+
+length(y)
+summary(y)
+sd(y)
+
+# ============================================================
+# 3. AJUSTE DAS DISTRIBUIÇÕES
+# ============================================================
+
+# Normal
+fit_normal <- gamlss(
+  indice_intensidade ~ 1,
+  family = NO,
+  data = dados_dist,
+  trace = FALSE
+)
+
+# t de Student
+fit_t <- gamlss(
+  indice_intensidade ~ 1,
+  family = TF,
+  data = dados_dist,
+  trace = FALSE
+)
+
+# Johnson SU
+fit_jsu <- gamlss(
+  indice_intensidade ~ 1,
+  family = JSU,
+  data = dados_dist,
+  trace = FALSE
+)
+
+# Skew exponential power
+fit_sep <- gamlss(
+  indice_intensidade ~ 1,
+  family = SEP1,
+  data = dados_dist,
+  trace = FALSE
+)
+
+# ============================================================
+# 4. COMPARAÇÃO DOS MODELOS
+# ============================================================
+
+comparacao <- data.frame(
+  distribuicao = c(
+    "Normal",
+    "t de Student",
+    "Johnson SU",
+    "Skew exponential power"
+  ),
+
+  AIC = c(
+    AIC(fit_normal),
+    AIC(fit_t),
+    AIC(fit_jsu),
+    AIC(fit_sep)
+  ),
+
+  BIC = c(
+    BIC(fit_normal),
+    BIC(fit_t),
+    BIC(fit_jsu),
+    BIC(fit_sep)
+  )
+) %>%
+  arrange(AIC)
+
+print(comparacao)
+
+
+# ============================================================
+# 5. DIAGNÓSTICOS DOS MODELOS
+# ============================================================
+
+par(mfrow = c(2, 2))
+
+plot(fit_normal)
+plot(fit_t)
+plot(fit_jsu)
+plot(fit_sep)
+
+par(mfrow = c(1, 1))
+
+
+pars_jsu <- data.frame(
+  mu    = fit_jsu$mu.fv[1],
+  sigma = fit_jsu$sigma.fv[1],
+  nu    = fit_jsu$nu.fv[1],
+  tau   = fit_jsu$tau.fv[1]
+)
+
+print(pars_jsu)
+
+
+set.seed(123)
+
+Nsim <- 100000
+
+sim_jsu <- rJSU(
+  Nsim,
+  mu    = fit_jsu$mu.fv[1],
+  sigma = fit_jsu$sigma.fv[1],
+  nu    = fit_jsu$nu.fv[1],
+  tau   = fit_jsu$tau.fv[1]
+)
+
+library(dplyr)
+library(ggplot2)
+
+comparacao <- bind_rows(
+
+  tibble(
+    indice_intensidade = dados_dist$indice_intensidade,
+    grupo = "Observado"
+  ),
+
+  tibble(
+    indice_intensidade = sim_jsu,
+    grupo = "Simulado"
+  )
+
+)
+
+ggplot(
+  comparacao,
+  aes(
+    x = indice_intensidade,
+    color = grupo,
+    fill = grupo
+  )
+) +
+  geom_density(
+    alpha = 0.20,
+    linewidth = 1
+  ) +
+  theme_bw() +
+  labs(
+    x = "Índice de intensidade",
+    y = "Densidade",
+    colour = NULL,
+    fill = NULL
+  )
+
+probs <- c(
+  0.01,
+  0.025,
+  0.05,
+  0.10,
+  0.25,
+  0.50,
+  0.75,
+  0.90,
+  0.95,
+  0.975,
+  0.99
+)
+
+quantis <- data.frame(
+
+  probabilidade = probs,
+
+  observado = quantile(
+    dados_dist$indice_intensidade,
+    probs = probs
+  ),
+
+  Johnson_SU = quantile(
+    sim_jsu,
+    probs = probs
+  )
+)
+
+quantis
+
+
+library(gamlss.dist)
+
+set.seed(123)
+
+y <- na.omit(sev_res$indice_intensidade)
+
+n <- length(y)
+B <- 10000
+
+simulacoes <- replicate(
+  B,
+  {
+    
+    x <- rJSU(
+      n = n,
+      mu    = 0.6954091,
+      sigma = 1.191122,
+      nu    = 10.79416,
+      tau   = 2.346782
+    )
+    
+    c(
+      minimo   = min(x),
+      q025     = quantile(x, 0.025),
+      q05      = quantile(x, 0.05),
+      q25      = quantile(x, 0.25),
+      mediana  = median(x),
+      media    = mean(x),
+      q75      = quantile(x, 0.75),
+      q95      = quantile(x, 0.95),
+      q975     = quantile(x, 0.975),
+      maximo   = max(x),
+      dp       = sd(x)
+    )
+  }
+)
+
+simulacoes <- t(simulacoes)
+
+round(
+  apply(
+    simulacoes,
+    2,
+    quantile,
+    probs = c(0.025, 0.50, 0.975)
+  ),
+  3
+)
+
+observado <- c(
+  minimo  = min(y),
+  q025    = quantile(y, 0.025),
+  q05     = quantile(y, 0.05),
+  q25     = quantile(y, 0.25),
+  mediana = median(y),
+  media   = mean(y),
+  q75     = quantile(y, 0.75),
+  q95     = quantile(y, 0.95),
+  q975    = quantile(y, 0.975),
+  maximo  = max(y),
+  dp      = sd(y)
+)
+
+round(observado, 3)
+
+
+cor.test(ts$prod, ts$sev_final, method = "kendall")
+```
+```{r}
+library(lme4)
+library(gamlss.dist)
+library(dplyr)
+
+# Efeitos fixos
+beta_0 <- fixef(model2b)[["(Intercept)"]]
+beta_1 <- fixef(model2b)[["indice_intensidade"]]
+
+# Desvio-padrão residual
+sd_residual <- sigma(model2b)
+
+# Desvio-padrão do efeito aleatório de safra
+sd_safra <- as.data.frame(VarCorr(model2b)) %>%
+  filter(grp == "ensaio_id") %>%
+  pull(sdcor) %>%
+  first()
+
+beta_0
+beta_1
+sd_safra
+sd_residual
+```
+```{r}
+library(lme4)
+library(gamlss.dist)
+library(dplyr)
+
+simular_indice_prod <- function(
+    modelo,
+    n_safras = 10,
+    n_por_safra = 100,
+    seed = NULL
+) {
+  
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+  
+  # ----------------------------------------------------------
+  # Parâmetros fixos do lmer
+  # ----------------------------------------------------------
+  
+  beta_0 <- fixef(modelo)[["(Intercept)"]]
+  beta_1 <- fixef(modelo)[["indice_intensidade"]]
+  
+  
+  # ----------------------------------------------------------
+  # Variância residual
+  # ----------------------------------------------------------
+  
+  sd_residual <- sigma(modelo)
+  
+  
+  # ----------------------------------------------------------
+  # Desvio-padrão do efeito aleatório de safra
+  # ----------------------------------------------------------
+  
+  tabela_var <- as.data.frame(VarCorr(modelo))
+  
+  sd_safra <- tabela_var %>%
+    filter(
+      grp == "ensaio_id",
+      var1 == "(Intercept)"
+    ) %>%
+    pull(sdcor) %>%
+    first()
+  
+  
+  # ----------------------------------------------------------
+  # Estrutura da simulação
+  # ----------------------------------------------------------
+  
+  dados_sim <- expand.grid(
+    safra = factor(seq_len(n_safras)),
+    observacao = seq_len(n_por_safra)
+  )
+  
+  
+  # ----------------------------------------------------------
+  # Simulação do índice pela Johnson SU
+  # ----------------------------------------------------------
+  
+  dados_sim$indice_intensidade <- rJSU(
+    n = nrow(dados_sim),
+    mu = 0.6954091,
+    sigma = 1.191122,
+    nu = 10.79416,
+    tau = 2.346782
+  )
+  
+  
+  # ----------------------------------------------------------
+  # Efeito aleatório de safra
+  # ----------------------------------------------------------
+  
+  efeitos_safra <- rnorm(
+    n = n_safras,
+    mean = 0,
+    sd = sd_safra
+  )
+  
+  names(efeitos_safra) <- levels(dados_sim$safra)
+  
+  dados_sim$efeito_safra <-
+    efeitos_safra[as.character(dados_sim$safra)]
+  
+  
+  # ----------------------------------------------------------
+  # Simulação da produtividade
+  # ----------------------------------------------------------
+  
+  dados_sim$prod <- beta_0 +
+    beta_1 * dados_sim$indice_intensidade +
+    dados_sim$efeito_safra +
+    rnorm(
+      n = nrow(dados_sim),
+      mean = 0,
+      sd = sd_residual
+    )
+  
+  
+  # ----------------------------------------------------------
+  # Resultados da associação simulada
+  # ----------------------------------------------------------
+  
+  correlacao_pearson <- cor(
+    dados_sim$indice_intensidade,
+    dados_sim$prod,
+    method = "pearson"
+  )
+  
+  correlacao_spearman <- cor(
+    dados_sim$indice_intensidade,
+    dados_sim$prod,
+    method = "spearman"
+  )
+  
+  list(
+    dados = dados_sim,
+    correlacao_pearson = correlacao_pearson,
+    correlacao_spearman = correlacao_spearman,
+    parametros = data.frame(
+      beta_0 = beta_0,
+      beta_1 = beta_1,
+      sd_safra = sd_safra,
+      sd_residual = sd_residual
+    )
+  )
+}
+```
+
+```{r}
+resultado_sim <- simular_indice_prod(
+  modelo = model2b,
+  n_safras = 10,
+  n_por_safra = 100,
+  seed = 123
+)
+
+dados_sim <- resultado_sim$dados
+
+resultado_sim$parametros
+resultado_sim$correlacao_pearson
+resultado_sim$correlacao_spearman
+
+```
+```{r}
+library(ggplot2)
+
+ggplot(
+  dados_sim,
+  aes(
+    x = indice_intensidade,
+    y = prod,
+    group = safra
+  )
+) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    linewidth = 0.7
+  ) +
+  theme_bw()
+
+
+```
+```{r}
+# ================================================================
+# SIMULAÇÃO CONJUNTA DE ÍNDICE DE INTENSIDADE E PRODUTIVIDADE
+# Modelo misto com intercepto e slope aleatórios independentes
+#
+# Estrutura final:
+#
+# indice_intensidade ~ Johnson SU
+#
+# prod_ij =
+#   (beta_0 + b0_j) +
+#   (beta_1 + b1_j) * indice_intensidade_ij +
+#   erro_ij
+#
+# b0_j ~ Normal(0, sd_intercepto)
+# b1_j ~ Normal(0, sd_slope)
+# erro_ij ~ Normal(0, sd_residual)
+#
+# Grupo aleatório: ensaio_id
+# ================================================================
+
+
+# ================================================================
+# 0. PACOTES
+# ================================================================
+
+pacotes <- c(
+  "dplyr",
+  "tidyr",
+  "ggplot2",
+  "lme4",
+  "lmerTest",
+  "broom.mixed",
+  "performance",
+  "gamlss",
+  "gamlss.dist"
+)
+
+pacotes_ausentes <- pacotes[
+  !pacotes %in% rownames(installed.packages())
+]
+
+if (length(pacotes_ausentes) > 0) {
+  install.packages(
+    pacotes_ausentes,
+    dependencies = TRUE
+  )
+}
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(lme4)
+library(lmerTest)
+library(broom.mixed)
+library(performance)
+library(gamlss)
+library(gamlss.dist)
+
+
+# ================================================================
+# 1. CONFIGURAÇÕES
+# ================================================================
+
+set.seed(123)
+
+# Se ts tiver somente uma cultivar, mantenha NULL.
+# Caso contrário, informe exatamente o nome da cultivar.
+#
+# Exemplo:
+# cultivar_alvo <- "Cultivar A"
+
+cultivar_alvo <- NULL
+
+# Número de repetições para validação Monte Carlo
+B_validacao <- 1000
+
+# Parâmetros da Johnson SU previamente estimados
+jsu_mu <- 0.6954091
+jsu_sigma <- 1.191122
+jsu_nu <- 10.79416
+jsu_tau <- 2.346782
+
+# Limites opcionais para o índice.
+# Use NULL para não truncar.
+#
+# Exemplo com limites cientificamente justificáveis:
+# limites_indice <- c(-1.1, 5.0)
+
+limites_indice <- NULL
+
+
+# ================================================================
+# 2. PREPARAÇÃO DOS DADOS
+# ================================================================
+
+dados <- ts
+
+# Filtrar cultivar, se necessário
+if (!is.null(cultivar_alvo)) {
+
+  if (!"cultivar" %in% names(dados)) {
+    stop(
+      "A coluna cultivar não foi encontrada em ts."
+    )
+  }
+
+  dados <- dados %>%
+    filter(cultivar == cultivar_alvo)
+}
+
+# Manter apenas observações completas para as variáveis necessárias
+dados <- dados %>%
+  filter(
+    is.finite(prod),
+    is.finite(indice_intensidade),
+    !is.na(ensaio_id)
+  ) %>%
+  mutate(
+    prod = as.numeric(prod),
+    indice_intensidade = as.numeric(indice_intensidade),
+    ensaio_id = factor(ensaio_id)
+  ) %>%
+  droplevels()
+
+# Verificações
+if (nrow(dados) == 0) {
+  stop(
+    "Nenhuma observação completa foi encontrada."
+  )
+}
+
+if (nlevels(dados$ensaio_id) < 3) {
+  warning(
+    paste(
+      "Existem menos de três níveis de ensaio_id.",
+      "Os efeitos aleatórios podem ficar mal estimados."
+    )
+  )
+}
+
+cat("\n====================================================\n")
+cat("RESUMO DOS DADOS\n")
+cat("====================================================\n")
+
+cat("Número total de observações:", nrow(dados), "\n")
+cat("Número de ensaios:", nlevels(dados$ensaio_id), "\n")
+
+cat("\nObservações por ensaio:\n")
+
+estrutura_ensaios <- dados %>%
+  count(
+    ensaio_id,
+    name = "n"
+  )
+
+print(estrutura_ensaios)
+
+cat("\nResumo do índice de intensidade:\n")
+print(summary(dados$indice_intensidade))
+
+cat("\nResumo da produtividade:\n")
+print(summary(dados$prod))
+
+
+# ================================================================
+# 3. ANÁLISE DESCRITIVA OBSERVADA
+# ================================================================
+
+cor_pearson_obs <- cor(
+  dados$indice_intensidade,
+  dados$prod,
+  method = "pearson",
+  use = "complete.obs"
+)
+
+cor_spearman_obs <- cor(
+  dados$indice_intensidade,
+  dados$prod,
+  method = "spearman",
+  use = "complete.obs"
+)
+
+cat("\n====================================================\n")
+cat("CORRELAÇÕES OBSERVADAS\n")
+cat("====================================================\n")
+
+cat(
+  "Pearson:",
+  round(cor_pearson_obs, 4),
+  "\n"
+)
+
+cat(
+  "Spearman:",
+  round(cor_spearman_obs, 4),
+  "\n"
+)
+
+
+# ================================================================
+# 4. COMPARAÇÃO DAS DISTRIBUIÇÕES DO ÍNDICE
+# ================================================================
+
+dados_distribuicao <- dados %>%
+  select(indice_intensidade)
+
+fit_normal <- gamlss(
+  indice_intensidade ~ 1,
+  family = NO,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_t <- gamlss(
+  indice_intensidade ~ 1,
+  family = TF,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_jsu <- gamlss(
+  indice_intensidade ~ 1,
+  family = JSU,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_sep <- gamlss(
+  indice_intensidade ~ 1,
+  family = SEP1,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+comparacao_distribuicoes <- data.frame(
+  distribuicao = c(
+    "Normal",
+    "t de Student",
+    "Johnson SU",
+    "Skew exponential power"
+  ),
+  AIC = c(
+    AIC(fit_normal),
+    AIC(fit_t),
+    AIC(fit_jsu),
+    AIC(fit_sep)
+  ),
+  BIC = c(
+    BIC(fit_normal),
+    BIC(fit_t),
+    BIC(fit_jsu),
+    BIC(fit_sep)
+  )
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+cat("\n====================================================\n")
+cat("COMPARAÇÃO DAS DISTRIBUIÇÕES\n")
+cat("====================================================\n")
+
+print(comparacao_distribuicoes)
+
+
+# ================================================================
+# 5. PARÂMETROS DA JOHNSON SU
+# ================================================================
+
+# Usa diretamente os parâmetros estimados pelo modelo atual.
+# Eles devem ficar próximos dos parâmetros encontrados anteriormente.
+
+parametros_jsu_estimados <- data.frame(
+  mu = fit_jsu$mu.fv[1],
+  sigma = fit_jsu$sigma.fv[1],
+  nu = fit_jsu$nu.fv[1],
+  tau = fit_jsu$tau.fv[1]
+)
+
+cat("\n====================================================\n")
+cat("PARÂMETROS JOHNSON SU ESTIMADOS\n")
+cat("====================================================\n")
+
+print(parametros_jsu_estimados)
+
+# Atualizar os parâmetros da simulação com o ajuste atual
+jsu_mu <- parametros_jsu_estimados$mu
+jsu_sigma <- parametros_jsu_estimados$sigma
+jsu_nu <- parametros_jsu_estimados$nu
+jsu_tau <- parametros_jsu_estimados$tau
+
+
+# ================================================================
+# 6. DIAGNÓSTICO GRÁFICO DA JOHNSON SU
+# ================================================================
+
+par(mfrow = c(2, 2))
+plot(fit_jsu)
+par(mfrow = c(1, 1))
+
+# Worm plot
+wp(fit_jsu)
+
+
+# ================================================================
+# 7. AJUSTE DOS MODELOS MISTOS COM ML
+# ================================================================
+
+# ML é utilizado para comparação entre estruturas aleatórias.
+# O modelo final será posteriormente reajustado por REML.
+
+model1_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 | ensaio_id),
+  data = dados,
+  REML = FALSE
+)
+
+model2_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(
+      maxfun = 200000
+    )
+  )
+)
+
+model2b_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(
+      maxfun = 200000
+    )
+  )
+)
+
+model2c_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 | ensaio_id) +
+    (0 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(
+      maxfun = 200000
+    )
+  )
+)
+
+
+# ================================================================
+# 8. COMPARAÇÃO DOS MODELOS
+# ================================================================
+
+cat("\n====================================================\n")
+cat("TESTE DE RAZÃO DE VEROSSIMILHANÇAS\n")
+cat("====================================================\n")
+
+comparacao_lrt <- anova(
+  model1_ml,
+  model2_ml,
+  model2b_ml,
+  model2c_ml
+)
+
+print(comparacao_lrt)
+
+comparacao_modelos <- data.frame(
+  modelo = c(
+    "model1: intercepto aleatório",
+    "model2: intercepto + slope correlacionados",
+    "model2b: intercepto + slope independentes",
+    "model2c: parametrização equivalente ao model2b"
+  ),
+  logLik = c(
+    as.numeric(logLik(model1_ml)),
+    as.numeric(logLik(model2_ml)),
+    as.numeric(logLik(model2b_ml)),
+    as.numeric(logLik(model2c_ml))
+  ),
+  AIC = c(
+    AIC(model1_ml),
+    AIC(model2_ml),
+    AIC(model2b_ml),
+    AIC(model2c_ml)
+  ),
+  BIC = c(
+    BIC(model1_ml),
+    BIC(model2_ml),
+    BIC(model2b_ml),
+    BIC(model2c_ml)
+  ),
+  singular = c(
+    isSingular(model1_ml, tol = 1e-4),
+    isSingular(model2_ml, tol = 1e-4),
+    isSingular(model2b_ml, tol = 1e-4),
+    isSingular(model2c_ml, tol = 1e-4)
+  )
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+cat("\n====================================================\n")
+cat("AIC, BIC E SINGULARIDADE\n")
+cat("====================================================\n")
+
+print(comparacao_modelos)
+
+
+# ================================================================
+# 9. MODELO FINAL REAJUSTADO POR REML
+# ================================================================
+
+# model2b foi selecionado:
+# intercepto e slope aleatórios independentes por ensaio_id.
+
+model2b <- lmer(
+  prod ~ indice_intensidade +
+    (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = TRUE,
+  control = lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(
+      maxfun = 200000
+    )
+  )
+)
+
+cat("\n====================================================\n")
+cat("RESUMO DO MODELO FINAL\n")
+cat("====================================================\n")
+
+print(summary(model2b))
+
+cat("\n====================================================\n")
+cat("INTERVALOS DE CONFIANÇA\n")
+cat("====================================================\n")
+
+intervalos_modelo <- confint(
+  model2b,
+  method = "Wald"
+)
+
+print(intervalos_modelo)
+
+cat("\n====================================================\n")
+cat("COMPONENTES DE VARIÂNCIA\n")
+cat("====================================================\n")
+
+print(VarCorr(model2b))
+
+cat("\nModelo singular:\n")
+print(
+  isSingular(
+    model2b,
+    tol = 1e-4
+  )
+)
+
+
+# ================================================================
+# 10. R2 MARGINAL E CONDICIONAL
+# ================================================================
+
+cat("\n====================================================\n")
+cat("R2 MARGINAL E CONDICIONAL\n")
+cat("====================================================\n")
+
+r2_modelo <- performance::r2_nakagawa(model2b)
+
+print(r2_modelo)
+
+
+# ================================================================
+# 11. ESTIMATIVAS FIXAS DO MODELO
+# ================================================================
+
+estimativas_fixas <- broom.mixed::tidy(
+  model2b,
+  effects = "fixed",
+  conf.int = TRUE
+)
+
+cat("\n====================================================\n")
+cat("EFEITOS FIXOS\n")
+cat("====================================================\n")
+
+print(estimativas_fixas)
+
+
+# ================================================================
+# 12. INTERCEPTOS E SLOPES ESTIMADOS POR ENSAIO
+# ================================================================
+
+coeficientes_ensaios <- coef(model2b)$ensaio_id %>%
+  tibble::rownames_to_column(
+    var = "ensaio_id"
+  ) %>%
+  rename(
+    intercepto_ensaio = `(Intercept)`,
+    slope_ensaio = indice_intensidade
+  )
+
+cat("\n====================================================\n")
+cat("COEFICIENTES POR ENSAIO\n")
+cat("====================================================\n")
+
+print(coeficientes_ensaios)
+
+
+# ================================================================
+# 13. EXTRAÇÃO SEGURA DOS PARÂMETROS DO MODELO
+# ================================================================
+
+beta_0 <- unname(
+  fixef(model2b)[["(Intercept)"]]
+)
+
+beta_1 <- unname(
+  fixef(model2b)[["indice_intensidade"]]
+)
+
+tabela_variancias <- as.data.frame(
+  VarCorr(model2b)
+)
+
+cat("\nTabela completa de variâncias:\n")
+print(tabela_variancias)
+
+# No modelo com ||, lme4 pode separar os componentes em grupos
+# internos diferentes. Por isso, identificamos pelas variáveis.
+
+sd_intercepto <- tabela_variancias %>%
+  filter(
+    var1 == "(Intercept)",
+    is.na(var2)
+  ) %>%
+  slice(1) %>%
+  pull(sdcor)
+
+sd_slope <- tabela_variancias %>%
+  filter(
+    var1 == "indice_intensidade",
+    is.na(var2)
+  ) %>%
+  slice(1) %>%
+  pull(sdcor)
+
+sd_residual <- sigma(model2b)
+
+if (length(sd_intercepto) == 0 || is.na(sd_intercepto)) {
+  stop(
+    "Não foi possível extrair o SD do intercepto aleatório."
+  )
+}
+
+if (length(sd_slope) == 0 || is.na(sd_slope)) {
+  stop(
+    "Não foi possível extrair o SD do slope aleatório."
+  )
+}
+
+parametros_modelo <- data.frame(
+  beta_0 = beta_0,
+  beta_1 = beta_1,
+  sd_intercepto = sd_intercepto,
+  sd_slope = sd_slope,
+  sd_residual = sd_residual,
+  jsu_mu = jsu_mu,
+  jsu_sigma = jsu_sigma,
+  jsu_nu = jsu_nu,
+  jsu_tau = jsu_tau
+)
+
+cat("\n====================================================\n")
+cat("PARÂMETROS UTILIZADOS NA SIMULAÇÃO\n")
+cat("====================================================\n")
+
+print(parametros_modelo)
+
+
+# ================================================================
+# 14. FUNÇÃO PARA SIMULAR JOHNSON SU COM TRUNCAMENTO OPCIONAL
+# ================================================================
+
+simular_jsu <- function(
+    n,
+    mu,
+    sigma,
+    nu,
+    tau,
+    limites = NULL
+) {
+
+  if (is.null(limites)) {
+
+    return(
+      rJSU(
+        n = n,
+        mu = mu,
+        sigma = sigma,
+        nu = nu,
+        tau = tau
+      )
+    )
+  }
+
+  if (
+    length(limites) != 2 ||
+    limites[1] >= limites[2]
+  ) {
+    stop(
+      "limites deve conter dois valores: inferior e superior."
+    )
+  }
+
+  resultado <- numeric(0)
+
+  while (length(resultado) < n) {
+
+    numero_faltante <- n - length(resultado)
+
+    candidatos <- rJSU(
+      n = max(
+        numero_faltante * 3,
+        100
+      ),
+      mu = mu,
+      sigma = sigma,
+      nu = nu,
+      tau = tau
+    )
+
+    candidatos <- candidatos[
+      candidatos >= limites[1] &
+        candidatos <= limites[2]
+    ]
+
+    resultado <- c(
+      resultado,
+      candidatos
+    )
+  }
+
+  resultado[seq_len(n)]
+}
+
+
+# ================================================================
+# 15. FUNÇÃO COMPLETA DE SIMULAÇÃO CONJUNTA
+# ================================================================
+
+simular_modelo_misto <- function(
+    modelo,
+    estrutura_original,
+    jsu_mu,
+    jsu_sigma,
+    jsu_nu,
+    jsu_tau,
+    limites_indice = NULL,
+    seed = NULL
+) {
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  # --------------------------------------------------------------
+  # Efeitos fixos
+  # --------------------------------------------------------------
+
+  beta_0 <- unname(
+    fixef(modelo)[["(Intercept)"]]
+  )
+
+  beta_1 <- unname(
+    fixef(modelo)[["indice_intensidade"]]
+  )
+
+  # --------------------------------------------------------------
+  # Componentes de variância
+  # --------------------------------------------------------------
+
+  vc <- as.data.frame(
+    VarCorr(modelo)
+  )
+
+  sd_intercepto <- vc %>%
+    filter(
+      var1 == "(Intercept)",
+      is.na(var2)
+    ) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+  sd_slope <- vc %>%
+    filter(
+      var1 == "indice_intensidade",
+      is.na(var2)
+    ) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+  sd_residual <- sigma(modelo)
+
+  # --------------------------------------------------------------
+  # Preservar a estrutura observada de ensaio_id
+  # --------------------------------------------------------------
+
+  dados_sim <- estrutura_original %>%
+    select(ensaio_id) %>%
+    mutate(
+      ensaio_id = factor(ensaio_id)
+    ) %>%
+    droplevels()
+
+  n_total <- nrow(dados_sim)
+
+  niveis_ensaio <- levels(
+    dados_sim$ensaio_id
+  )
+
+  n_ensaios <- length(niveis_ensaio)
+
+  # --------------------------------------------------------------
+  # Simular índice de intensidade
+  # --------------------------------------------------------------
+
+  dados_sim$indice_intensidade <- simular_jsu(
+    n = n_total,
+    mu = jsu_mu,
+    sigma = jsu_sigma,
+    nu = jsu_nu,
+    tau = jsu_tau,
+    limites = limites_indice
+  )
+
+  # --------------------------------------------------------------
+  # Simular interceptos aleatórios por ensaio
+  # --------------------------------------------------------------
+
+  b0 <- rnorm(
+    n = n_ensaios,
+    mean = 0,
+    sd = sd_intercepto
+  )
+
+  names(b0) <- niveis_ensaio
+
+  # --------------------------------------------------------------
+  # Simular slopes aleatórios independentes por ensaio
+  # --------------------------------------------------------------
+
+  b1 <- rnorm(
+    n = n_ensaios,
+    mean = 0,
+    sd = sd_slope
+  )
+
+  names(b1) <- niveis_ensaio
+
+  # --------------------------------------------------------------
+  # Adicionar parâmetros específicos de cada ensaio
+  # --------------------------------------------------------------
+
+  dados_sim <- dados_sim %>%
+    mutate(
+      b0_ensaio = b0[
+        as.character(ensaio_id)
+      ],
+
+      b1_ensaio = b1[
+        as.character(ensaio_id)
+      ],
+
+      intercepto_ensaio =
+        beta_0 + b0_ensaio,
+
+      slope_ensaio =
+        beta_1 + b1_ensaio
+    )
+
+  # --------------------------------------------------------------
+  # Simular erro residual
+  # --------------------------------------------------------------
+
+  dados_sim$erro_residual <- rnorm(
+    n = n_total,
+    mean = 0,
+    sd = sd_residual
+  )
+
+  # --------------------------------------------------------------
+  # Simular produtividade
+  # --------------------------------------------------------------
+
+  dados_sim <- dados_sim %>%
+    mutate(
+      prod =
+        intercepto_ensaio +
+        slope_ensaio * indice_intensidade +
+        erro_residual
+    )
+
+  # --------------------------------------------------------------
+  # Correlações simuladas
+  # --------------------------------------------------------------
+
+  cor_pearson <- cor(
+    dados_sim$indice_intensidade,
+    dados_sim$prod,
+    method = "pearson"
+  )
+
+  cor_spearman <- cor(
+    dados_sim$indice_intensidade,
+    dados_sim$prod,
+    method = "spearman"
+  )
+
+  # --------------------------------------------------------------
+  # Retorno
+  # --------------------------------------------------------------
+
+  list(
+    dados = dados_sim,
+
+    correlacoes = data.frame(
+      metodo = c(
+        "Pearson marginal",
+        "Spearman marginal"
+      ),
+      correlacao = c(
+        cor_pearson,
+        cor_spearman
+      )
+    ),
+
+    parametros = data.frame(
+      beta_0 = beta_0,
+      beta_1 = beta_1,
+      sd_intercepto = sd_intercepto,
+      sd_slope = sd_slope,
+      sd_residual = sd_residual,
+      jsu_mu = jsu_mu,
+      jsu_sigma = jsu_sigma,
+      jsu_nu = jsu_nu,
+      jsu_tau = jsu_tau
+    )
+  )
+}
+
+
+# ================================================================
+# 16. EXECUTAR UMA SIMULAÇÃO
+# ================================================================
+
+resultado_sim <- simular_modelo_misto(
+  modelo = model2b,
+  estrutura_original = dados,
+  jsu_mu = jsu_mu,
+  jsu_sigma = jsu_sigma,
+  jsu_nu = jsu_nu,
+  jsu_tau = jsu_tau,
+  limites_indice = limites_indice,
+  seed = 123
+)
+
+dados_sim <- resultado_sim$dados
+
+cat("\n====================================================\n")
+cat("PARÂMETROS DA SIMULAÇÃO\n")
+cat("====================================================\n")
+
+print(resultado_sim$parametros)
+
+cat("\n====================================================\n")
+cat("CORRELAÇÕES SIMULADAS\n")
+cat("====================================================\n")
+
+print(resultado_sim$correlacoes)
+
+
+# ================================================================
+# 17. COMPARAR RESUMOS OBSERVADOS E SIMULADOS
+# ================================================================
+
+resumo_observado <- dados %>%
+  summarise(
+    origem = "Observado",
+
+    n = n(),
+
+    indice_media = mean(
+      indice_intensidade
+    ),
+
+    indice_mediana = median(
+      indice_intensidade
+    ),
+
+    indice_dp = sd(
+      indice_intensidade
+    ),
+
+    indice_min = min(
+      indice_intensidade
+    ),
+
+    indice_max = max(
+      indice_intensidade
+    ),
+
+    prod_media = mean(prod),
+
+    prod_mediana = median(prod),
+
+    prod_dp = sd(prod),
+
+    prod_min = min(prod),
+
+    prod_max = max(prod),
+
+    cor_pearson = cor(
+      indice_intensidade,
+      prod,
+      method = "pearson"
+    ),
+
+    cor_spearman = cor(
+      indice_intensidade,
+      prod,
+      method = "spearman"
+    )
+  )
+
+resumo_simulado <- dados_sim %>%
+  summarise(
+    origem = "Simulado",
+
+    n = n(),
+
+    indice_media = mean(
+      indice_intensidade
+    ),
+
+    indice_mediana = median(
+      indice_intensidade
+    ),
+
+    indice_dp = sd(
+      indice_intensidade
+    ),
+
+    indice_min = min(
+      indice_intensidade
+    ),
+
+    indice_max = max(
+      indice_intensidade
+    ),
+
+    prod_media = mean(prod),
+
+    prod_mediana = median(prod),
+
+    prod_dp = sd(prod),
+
+    prod_min = min(prod),
+
+    prod_max = max(prod),
+
+    cor_pearson = cor(
+      indice_intensidade,
+      prod,
+      method = "pearson"
+    ),
+
+    cor_spearman = cor(
+      indice_intensidade,
+      prod,
+      method = "spearman"
+    )
+  )
+
+comparacao_resumos <- bind_rows(
+  resumo_observado,
+  resumo_simulado
+)
+
+cat("\n====================================================\n")
+cat("OBSERVADO VERSUS SIMULADO\n")
+cat("====================================================\n")
+
+print(comparacao_resumos)
+
+
+# ================================================================
+# 18. COMPARAÇÃO DOS QUANTIS
+# ================================================================
+
+probabilidades <- c(
+  0.01,
+  0.025,
+  0.05,
+  0.10,
+  0.25,
+  0.50,
+  0.75,
+  0.90,
+  0.95,
+  0.975,
+  0.99
+)
+
+comparacao_quantis <- data.frame(
+  probabilidade = probabilidades,
+
+  indice_observado = as.numeric(
+    quantile(
+      dados$indice_intensidade,
+      probs = probabilidades
+    )
+  ),
+
+  indice_simulado = as.numeric(
+    quantile(
+      dados_sim$indice_intensidade,
+      probs = probabilidades
+    )
+  ),
+
+  prod_observado = as.numeric(
+    quantile(
+      dados$prod,
+      probs = probabilidades
+    )
+  ),
+
+  prod_simulado = as.numeric(
+    quantile(
+      dados_sim$prod,
+      probs = probabilidades
+    )
+  )
+)
+
+cat("\n====================================================\n")
+cat("COMPARAÇÃO DOS QUANTIS\n")
+cat("====================================================\n")
+
+print(comparacao_quantis)
+
+
+# ================================================================
+# 19. GRÁFICO DO ÍNDICE: OBSERVADO VERSUS SIMULADO
+# ================================================================
+
+dados_indice_grafico <- bind_rows(
+  dados %>%
+    transmute(
+      valor = indice_intensidade,
+      origem = "Observado"
+    ),
+
+  dados_sim %>%
+    transmute(
+      valor = indice_intensidade,
+      origem = "Simulado"
+    )
+)
+
+grafico_indice <- ggplot(
+  dados_indice_grafico,
+  aes(
+    x = valor,
+    color = origem,
+    fill = origem
+  )
+) +
+  geom_density(
+    alpha = 0.20,
+    linewidth = 1
+  ) +
+  theme_bw() +
+  labs(
+    x = "Índice de intensidade",
+    y = "Densidade",
+    color = NULL,
+    fill = NULL
+  )
+
+print(grafico_indice)
+
+
+# ================================================================
+# 20. GRÁFICO DA PRODUTIVIDADE: OBSERVADO VERSUS SIMULADO
+# ================================================================
+
+dados_prod_grafico <- bind_rows(
+  dados %>%
+    transmute(
+      valor = prod,
+      origem = "Observado"
+    ),
+
+  dados_sim %>%
+    transmute(
+      valor = prod,
+      origem = "Simulado"
+    )
+)
+
+grafico_prod <- ggplot(
+  dados_prod_grafico,
+  aes(
+    x = valor,
+    color = origem,
+    fill = origem
+  )
+) +
+  geom_density(
+    alpha = 0.20,
+    linewidth = 1
+  ) +
+  theme_bw() +
+  labs(
+    x = "Produtividade",
+    y = "Densidade",
+    color = NULL,
+    fill = NULL
+  )
+
+print(grafico_prod)
+
+
+# ================================================================
+# 21. GRÁFICO DA RELAÇÃO SIMULADA
+# ================================================================
+
+linhas_simuladas <- dados_sim %>%
+  distinct(
+    ensaio_id,
+    intercepto_ensaio,
+    slope_ensaio
+  )
+
+grafico_relacao_simulada <- ggplot(
+  dados_sim,
+  aes(
+    x = indice_intensidade,
+    y = prod
+  )
+) +
+  geom_point(
+    alpha = 0.45,
+    color = "grey35"
+  ) +
+  geom_abline(
+    data = linhas_simuladas,
+    aes(
+      intercept = intercepto_ensaio,
+      slope = slope_ensaio,
+      group = ensaio_id
+    ),
+    color = "#3366FF",
+    linewidth = 0.65,
+    alpha = 0.85
+  ) +
+  theme_bw() +
+  labs(
+    x = "Índice de intensidade",
+    y = "Produtividade"
+  )
+
+print(grafico_relacao_simulada)
+
+
+# ================================================================
+# 22. GRÁFICO OBSERVADO COM COEFICIENTES ESTIMADOS POR ENSAIO
+# ================================================================
+
+coeficientes_observados <- coeficientes_ensaios %>%
+  mutate(
+    ensaio_id = factor(
+      ensaio_id,
+      levels = levels(dados$ensaio_id)
+    )
+  )
+
+grafico_relacao_observada <- ggplot(
+  dados,
+  aes(
+    x = indice_intensidade,
+    y = prod
+  )
+) +
+  geom_point(
+    alpha = 0.45,
+    color = "grey35"
+  ) +
+  geom_abline(
+    data = coeficientes_observados,
+    aes(
+      intercept = intercepto_ensaio,
+      slope = slope_ensaio,
+      group = ensaio_id
+    ),
+    color = "#3366FF",
+    linewidth = 0.65,
+    alpha = 0.85
+  ) +
+  theme_bw() +
+  labs(
+    x = "Índice de intensidade",
+    y = "Produtividade"
+  )
+
+print(grafico_relacao_observada)
+
+
+# ================================================================
+# 23. VALIDAÇÃO MONTE CARLO
+# ================================================================
+
+set.seed(123)
+
+validacao <- lapply(
+  seq_len(B_validacao),
+  function(i) {
+
+    sim_i <- simular_modelo_misto(
+      modelo = model2b,
+      estrutura_original = dados,
+      jsu_mu = jsu_mu,
+      jsu_sigma = jsu_sigma,
+      jsu_nu = jsu_nu,
+      jsu_tau = jsu_tau,
+      limites_indice = limites_indice,
+      seed = NULL
+    )$dados
+
+    data.frame(
+      repeticao = i,
+
+      cor_pearson = cor(
+        sim_i$indice_intensidade,
+        sim_i$prod,
+        method = "pearson"
+      ),
+
+      cor_spearman = cor(
+        sim_i$indice_intensidade,
+        sim_i$prod,
+        method = "spearman"
+      ),
+
+      indice_media = mean(
+        sim_i$indice_intensidade
+      ),
+
+      indice_mediana = median(
+        sim_i$indice_intensidade
+      ),
+
+      indice_dp = sd(
+        sim_i$indice_intensidade
+      ),
+
+      indice_min = min(
+        sim_i$indice_intensidade
+      ),
+
+      indice_max = max(
+        sim_i$indice_intensidade
+      ),
+
+      prod_media = mean(
+        sim_i$prod
+      ),
+
+      prod_mediana = median(
+        sim_i$prod
+      ),
+
+      prod_dp = sd(
+        sim_i$prod
+      ),
+
+      prod_min = min(
+        sim_i$prod
+      ),
+
+      prod_max = max(
+        sim_i$prod
+      )
+    )
+  }
+) %>%
+  bind_rows()
+
+
+# ================================================================
+# 24. INTERVALOS SIMULADOS DE 95%
+# ================================================================
+
+intervalos_validacao <- validacao %>%
+  summarise(
+    across(
+      -repeticao,
+      list(
+        inferior = ~ quantile(
+          .x,
+          0.025,
+          na.rm = TRUE
+        ),
+
+        mediana = ~ quantile(
+          .x,
+          0.50,
+          na.rm = TRUE
+        ),
+
+        superior = ~ quantile(
+          .x,
+          0.975,
+          na.rm = TRUE
+        )
+      )
+    )
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = c(
+      "estatistica",
+      "limite"
+    ),
+    names_pattern = "(.+)_(inferior|mediana|superior)",
+    values_to = "valor"
+  ) %>%
+  pivot_wider(
+    names_from = limite,
+    values_from = valor
+  )
+
+cat("\n====================================================\n")
+cat("INTERVALOS DE VALIDAÇÃO MONTE CARLO\n")
+cat("====================================================\n")
+
+print(intervalos_validacao)
+
+
+# ================================================================
+# 25. VERIFICAR A CORRELAÇÃO OBSERVADA
+# ================================================================
+
+validacao_correlacoes <- data.frame(
+  metodo = c(
+    "Pearson",
+    "Spearman"
+  ),
+
+  observado = c(
+    cor_pearson_obs,
+    cor_spearman_obs
+  ),
+
+  limite_inferior = c(
+    quantile(
+      validacao$cor_pearson,
+      0.025
+    ),
+
+    quantile(
+      validacao$cor_spearman,
+      0.025
+    )
+  ),
+
+  mediana_simulada = c(
+    median(
+      validacao$cor_pearson
+    ),
+
+    median(
+      validacao$cor_spearman
+    )
+  ),
+
+  limite_superior = c(
+    quantile(
+      validacao$cor_pearson,
+      0.975
+    ),
+
+    quantile(
+      validacao$cor_spearman,
+      0.975
+    )
+  )
+) %>%
+  mutate(
+    dentro_intervalo_95 =
+      observado >= limite_inferior &
+      observado <= limite_superior
+  )
+
+cat("\n====================================================\n")
+cat("VALIDAÇÃO DAS CORRELAÇÕES\n")
+cat("====================================================\n")
+
+print(validacao_correlacoes)
+
+
+# ================================================================
+# 26. DISTRIBUIÇÃO DAS CORRELAÇÕES SIMULADAS
+# ================================================================
+
+grafico_cor_pearson <- ggplot(
+  validacao,
+  aes(x = cor_pearson)
+) +
+  geom_histogram(
+    bins = 35,
+    fill = "#4C78A8",
+    color = "white"
+  ) +
+  geom_vline(
+    xintercept = cor_pearson_obs,
+    color = "red",
+    linewidth = 1,
+    linetype = 2
+  ) +
+  theme_bw() +
+  labs(
+    x = "Correlação de Pearson simulada",
+    y = "Frequência",
+    title = "Distribuição das correlações simuladas",
+    subtitle = "Linha vermelha = correlação observada"
+  )
+
+print(grafico_cor_pearson)
+
+
+# ================================================================
+# 27. DIAGNÓSTICO DO MODELO FINAL
+# ================================================================
+
+cat("\n====================================================\n")
+cat("DIAGNÓSTICOS DO MODELO FINAL\n")
+cat("====================================================\n")
+
+print(
+  performance::check_collinearity(
+    model2b
+  )
+)
+
+print(
+  performance::check_heteroscedasticity(
+    model2b
+  )
+)
+
+print(
+  performance::check_normality(
+    model2b
+  )
+)
+
+print(
+  performance::check_singularity(
+    model2b
+  )
+)
+
+# Painel gráfico de diagnóstico
+performance::check_model(model2b)
+
+
+# ================================================================
+# 28. SALVAR RESULTADOS
+# ================================================================
+
+write.csv(
+  comparacao_distribuicoes,
+  "comparacao_distribuicoes.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  parametros_jsu_estimados,
+  "parametros_johnson_su.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_modelos,
+  "comparacao_modelos_mistos.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  estimativas_fixas,
+  "efeitos_fixos_model2b.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  coeficientes_ensaios,
+  "coeficientes_por_ensaio.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  parametros_modelo,
+  "parametros_simulacao.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  dados_sim,
+  "dados_simulados.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_resumos,
+  "comparacao_observado_simulado.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_quantis,
+  "comparacao_quantis.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  validacao,
+  "validacao_monte_carlo.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  intervalos_validacao,
+  "intervalos_validacao.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  validacao_correlacoes,
+  "validacao_correlacoes.csv",
+  row.names = FALSE
+)
+
+ggsave(
+  filename = "densidade_indice_observado_simulado.png",
+  plot = grafico_indice,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+ggsave(
+  filename = "densidade_prod_observado_simulado.png",
+  plot = grafico_prod,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+ggsave(
+  filename = "relacao_simulada_por_ensaio.png",
+  plot = grafico_relacao_simulada,
+  width = 10,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  filename = "relacao_observada_por_ensaio.png",
+  plot = grafico_relacao_observada,
+  width = 10,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  filename = "distribuicao_correlacoes_simuladas.png",
+  plot = grafico_cor_pearson,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+
+# ================================================================
+# 29. RESUMO FINAL
+# ================================================================
+
+cat("\n====================================================\n")
+cat("ANÁLISE FINALIZADA\n")
+cat("====================================================\n")
+
+cat(
+  "\nModelo final:\n",
+  "prod ~ indice_intensidade +",
+  "(1 + indice_intensidade || ensaio_id)\n"
+)
+
+cat(
+  "\nDistribuição do índice:\n",
+  "Johnson SU\n"
+)
+
+cat(
+  "\nCorrelação de Pearson observada:",
+  round(cor_pearson_obs, 4),
+  "\n"
+)
+
+cat(
+  "Mediana das correlações de Pearson simuladas:",
+  round(
+    median(validacao$cor_pearson),
+    4
+  ),
+  "\n"
+)
+
+cat(
+  "Intervalo simulado de 95% para Pearson:",
+  round(
+    quantile(
+      validacao$cor_pearson,
+      0.025
+    ),
+    4
+  ),
+  "a",
+  round(
+    quantile(
+      validacao$cor_pearson,
+      0.975
+    ),
+    4
+  ),
+  "\n"
+)
+
+cat(
+  "\nOs arquivos CSV e PNG foram salvos",
+  "no diretório de trabalho atual:\n"
+)
+
+print(getwd())
+```
+
+```{r}
+# ============================================================================
+# SIMULACAO CONJUNTA DO INDICE DE INTENSIDADE E DA PRODUTIVIDADE
+#
+# Indice de intensidade:
+#   1) Skew Exponential Power tipo 1 (SEP1; simulacao parametrica)
+#   2) Reamostragem empirica global
+#   3) Reamostragem empirica dentro de ensaio_id
+#   4) Valores observados (benchmark de validacao condicional)
+#
+# Produtividade:
+#   prod_ij = (beta_0 + b0_j) + (beta_1 + b1_j) * indice_ij + erro_ij
+#
+# Modelo final:
+#   prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id)
+#
+# O script separa dois objetivos:
+#   A) simulacao generativa de novos efeitos de ensaio;
+#   B) validacao condicional dos ensaios observados.
+# ============================================================================
+
+
+# ============================================================================
+# 0. PACOTES
+# ============================================================================
+
+pacotes <- c(
+  "dplyr",
+  "tidyr",
+  "tibble",
+  "ggplot2",
+  "lme4",
+  "lmerTest",
+  "broom.mixed",
+  "performance",
+  "gamlss",
+  "gamlss.dist"
+)
+
+pacotes_ausentes <- pacotes[!pacotes %in% rownames(installed.packages())]
+
+if (length(pacotes_ausentes) > 0L) {
+  install.packages(pacotes_ausentes, dependencies = TRUE)
+}
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(tibble)
+  library(ggplot2)
+  library(lme4)
+  library(lmerTest)
+  library(broom.mixed)
+  library(performance)
+  library(gamlss)
+  library(gamlss.dist)
+})
+
+
+# ============================================================================
+# 1. CONFIGURACOES
+# ============================================================================
+
+set.seed(123)
+
+# O objeto ts deve estar no ambiente e conter, no minimo:
+#   prod, indice_intensidade e ensaio_id.
+# Se houver varias cultivares, informe o nome exato; caso contrario, use NULL.
+cultivar_alvo <- NULL
+
+# Numero de repeticoes da validacao Monte Carlo.
+B_validacao <- 1000L
+
+# Semente-base usada nas simulacoes.
+semente_base <- 123L
+
+# Limites opcionais para a simulacao SEP1.
+# NULL: sem truncamento.
+# Para restringir ao intervalo observado, descomente a linha apos preparar dados:
+# limites_indice_sep1 <- range(dados$indice_intensidade, na.rm = TRUE)
+limites_indice_sep1 <- NULL
+
+# Limite inferior opcional da produtividade.
+# NULL mantem exatamente o modelo gaussiano do lmer.
+# Use 0 apenas em uma analise de sensibilidade, pois truncar altera a distribuicao.
+limite_inferior_prod <- NULL
+
+# Pasta de resultados.
+dir_saida <- "resultados_simulacao_sep1_empirica"
+dir.create(dir_saida, showWarnings = FALSE, recursive = TRUE)
+
+
+# ============================================================================
+# 2. FUNCOES AUXILIARES GERAIS
+# ============================================================================
+
+cor_segura <- function(x, y, method = "pearson") {
+  ok <- is.finite(x) & is.finite(y)
+  x <- x[ok]
+  y <- y[ok]
+
+  if (length(x) < 3L || length(unique(x)) < 2L || length(unique(y)) < 2L) {
+    return(NA_real_)
+  }
+
+  suppressWarnings(cor(x, y, method = method))
+}
+
+quantil_seguro <- function(x, prob) {
+  as.numeric(quantile(x, probs = prob, na.rm = TRUE, names = FALSE, type = 7))
+}
+
+extrair_parametros_gamlss <- function(ajuste) {
+  tibble(
+    mu = ajuste$mu.fv[1],
+    sigma = ajuste$sigma.fv[1],
+    nu = ajuste$nu.fv[1],
+    tau = ajuste$tau.fv[1]
+  )
+}
+
+extrair_componentes_lmer <- function(modelo) {
+  vc <- as.data.frame(VarCorr(modelo))
+
+  sd_intercepto <- vc %>%
+    filter(var1 == "(Intercept)", is.na(var2)) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+  sd_slope <- vc %>%
+    filter(var1 == "indice_intensidade", is.na(var2)) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+  if (length(sd_intercepto) != 1L || !is.finite(sd_intercepto)) {
+    stop("Nao foi possivel extrair o desvio-padrao do intercepto aleatorio.")
+  }
+
+  if (length(sd_slope) != 1L || !is.finite(sd_slope)) {
+    stop("Nao foi possivel extrair o desvio-padrao do slope aleatorio.")
+  }
+
+  tibble(
+    beta_0 = unname(fixef(modelo)[["(Intercept)"]]),
+    beta_1 = unname(fixef(modelo)[["indice_intensidade"]]),
+    sd_intercepto = sd_intercepto,
+    sd_slope = sd_slope,
+    sd_residual = sigma(modelo)
+  )
+}
+
+
+# ============================================================================
+# 3. PREPARACAO DOS DADOS
+# ============================================================================
+
+if (!exists("ts")) {
+  stop("O objeto 'ts' nao foi encontrado no ambiente do R.")
+}
+
+dados <- ts
+
+colunas_necessarias <- c("prod", "indice_intensidade", "ensaio_id")
+colunas_ausentes <- setdiff(colunas_necessarias, names(dados))
+
+if (length(colunas_ausentes) > 0L) {
+  stop(
+    "Colunas ausentes em ts: ",
+    paste(colunas_ausentes, collapse = ", ")
+  )
+}
+
+if (!is.null(cultivar_alvo)) {
+  if (!"cultivar" %in% names(dados)) {
+    stop("cultivar_alvo foi definido, mas a coluna 'cultivar' nao existe em ts.")
+  }
+
+  dados <- dados %>% filter(cultivar == cultivar_alvo)
+}
+
+dados <- dados %>%
+  mutate(
+    prod = as.numeric(prod),
+    indice_intensidade = as.numeric(indice_intensidade),
+    ensaio_id = factor(ensaio_id)
+  ) %>%
+  filter(
+    is.finite(prod),
+    is.finite(indice_intensidade),
+    !is.na(ensaio_id)
+  ) %>%
+  droplevels() %>%
+  mutate(linha_id = row_number())
+
+if (nrow(dados) == 0L) {
+  stop("Nenhuma observacao completa foi encontrada.")
+}
+
+if (nlevels(dados$ensaio_id) < 3L) {
+  warning("Ha menos de tres ensaios; os componentes aleatorios podem ser instaveis.")
+}
+
+estrutura_ensaios <- dados %>% count(ensaio_id, name = "n")
+
+cat("\n============================================================\n")
+cat("RESUMO DOS DADOS\n")
+cat("============================================================\n")
+cat("Observacoes:", nrow(dados), "\n")
+cat("Ensaios:", nlevels(dados$ensaio_id), "\n\n")
+print(estrutura_ensaios)
+cat("\nIndice de intensidade:\n")
+print(summary(dados$indice_intensidade))
+cat("\nProdutividade:\n")
+print(summary(dados$prod))
+
+
+# ============================================================================
+# 4. ESTATISTICAS OBSERVADAS
+# ============================================================================
+
+metricas_banco <- function(df) {
+  df_centrado <- df %>%
+    group_by(ensaio_id) %>%
+    mutate(
+      indice_c = indice_intensidade - mean(indice_intensidade, na.rm = TRUE),
+      prod_c = prod - mean(prod, na.rm = TRUE)
+    ) %>%
+    ungroup()
+
+  tibble(
+    metrica = c(
+      "indice_media",
+      "indice_mediana",
+      "indice_dp",
+      "indice_q01",
+      "indice_q05",
+      "indice_q50",
+      "indice_q95",
+      "indice_q99",
+      "indice_min",
+      "indice_max",
+      "prod_media",
+      "prod_mediana",
+      "prod_dp",
+      "prod_q01",
+      "prod_q05",
+      "prod_q50",
+      "prod_q95",
+      "prod_q99",
+      "prod_min",
+      "prod_max",
+      "prop_prod_negativa",
+      "cor_pearson_global",
+      "cor_spearman_global",
+      "cor_pearson_dentro_ensaio"
+    ),
+    valor = c(
+      mean(df$indice_intensidade, na.rm = TRUE),
+      median(df$indice_intensidade, na.rm = TRUE),
+      sd(df$indice_intensidade, na.rm = TRUE),
+      quantil_seguro(df$indice_intensidade, 0.01),
+      quantil_seguro(df$indice_intensidade, 0.05),
+      quantil_seguro(df$indice_intensidade, 0.50),
+      quantil_seguro(df$indice_intensidade, 0.95),
+      quantil_seguro(df$indice_intensidade, 0.99),
+      min(df$indice_intensidade, na.rm = TRUE),
+      max(df$indice_intensidade, na.rm = TRUE),
+      mean(df$prod, na.rm = TRUE),
+      median(df$prod, na.rm = TRUE),
+      sd(df$prod, na.rm = TRUE),
+      quantil_seguro(df$prod, 0.01),
+      quantil_seguro(df$prod, 0.05),
+      quantil_seguro(df$prod, 0.50),
+      quantil_seguro(df$prod, 0.95),
+      quantil_seguro(df$prod, 0.99),
+      min(df$prod, na.rm = TRUE),
+      max(df$prod, na.rm = TRUE),
+      mean(df$prod < 0, na.rm = TRUE),
+      cor_segura(df$indice_intensidade, df$prod, "pearson"),
+      cor_segura(df$indice_intensidade, df$prod, "spearman"),
+      cor_segura(df_centrado$indice_c, df_centrado$prod_c, "pearson")
+    )
+  )
+}
+
+metricas_observadas <- metricas_banco(dados) %>%
+  mutate(
+    cenario = "observado",
+    metodo_indice = "observado",
+    modo_efeitos = "observados"
+  ) %>%
+  select(cenario, metodo_indice, modo_efeitos, everything())
+
+cat("\n============================================================\n")
+cat("METRICAS OBSERVADAS\n")
+cat("============================================================\n")
+print(metricas_observadas)
+
+
+# ============================================================================
+# 5. AJUSTE E COMPARACAO DAS DISTRIBUICOES DO INDICE
+# ============================================================================
+
+# Todos os modelos abaixo sao de intercepto apenas e descrevem a distribuicao
+# marginal do indice. SEP1 sera usada na simulacao parametrica.
+dados_distribuicao <- dados %>% select(indice_intensidade)
+
+fit_normal <- gamlss(
+  indice_intensidade ~ 1,
+  family = NO,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_t <- gamlss(
+  indice_intensidade ~ 1,
+  family = TF,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_jsu <- gamlss(
+  indice_intensidade ~ 1,
+  family = JSU,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+fit_sep1 <- gamlss(
+  indice_intensidade ~ 1,
+  family = SEP1,
+  data = dados_distribuicao,
+  trace = FALSE,
+  control = gamlss.control(n.cyc = 200, trace = FALSE)
+)
+
+ajustes_distribuicoes <- list(
+  Normal = fit_normal,
+  `t de Student` = fit_t,
+  `Johnson SU` = fit_jsu,
+  `Skew exponential power SEP1` = fit_sep1
+)
+
+comparacao_distribuicoes <- bind_rows(
+  lapply(names(ajustes_distribuicoes), function(nome) {
+    ajuste <- ajustes_distribuicoes[[nome]]
+    tibble(
+      distribuicao = nome,
+      logLik = as.numeric(logLik(ajuste)),
+      gl = attr(logLik(ajuste), "df"),
+      AIC = AIC(ajuste),
+      BIC = BIC(ajuste)
+    )
+  })
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+parametros_sep1 <- extrair_parametros_gamlss(fit_sep1)
+
+cat("\n============================================================\n")
+cat("COMPARACAO DAS DISTRIBUICOES DO INDICE\n")
+cat("============================================================\n")
+print(comparacao_distribuicoes)
+
+cat("\nParametros SEP1 estimados:\n")
+print(parametros_sep1)
+
+# Diagnostico da densidade SEP1.
+grade_indice <- seq(
+  min(dados$indice_intensidade),
+  max(dados$indice_intensidade),
+  length.out = 800
+)
+
+densidade_sep1 <- tibble(
+  indice_intensidade = grade_indice,
+  densidade = dSEP1(
+    grade_indice,
+    mu = parametros_sep1$mu,
+    sigma = parametros_sep1$sigma,
+    nu = parametros_sep1$nu,
+    tau = parametros_sep1$tau
+  )
+)
+
+g_ajuste_sep1 <- ggplot(dados, aes(x = indice_intensidade)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40,
+                 fill = "grey80", color = "white") +
+  geom_line(
+    data = densidade_sep1,
+    aes(y = densidade),
+    color = "#D55E00",
+    linewidth = 1.1
+  ) +
+  theme_bw() +
+  labs(
+    title = "Ajuste SEP1 ao indice de intensidade",
+    x = "Indice de intensidade",
+    y = "Densidade"
+  )
+
+# Diagnosticos padrao do GAMLSS em PDF.
+pdf(file.path(dir_saida, "diagnosticos_sep1.pdf"), width = 9, height = 7)
+par(mfrow = c(2, 2))
+plot(fit_sep1)
+par(mfrow = c(1, 1))
+wp(fit_sep1)
+dev.off()
+
+
+# ============================================================================
+# 6. COMPARACAO DOS MODELOS MISTOS POR ML
+# ============================================================================
+
+controle_lmer <- lmerControl(
+  optimizer = "bobyqa",
+  optCtrl = list(maxfun = 200000)
+)
+
+model1_ml <- lmer(
+  prod ~ indice_intensidade + (1 | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+model2_ml <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+model2b_ml <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+model2c_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 | ensaio_id) +
+    (0 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+modelos_ml <- list(
+  model1 = model1_ml,
+  model2 = model2_ml,
+  model2b = model2b_ml,
+  model2c = model2c_ml
+)
+
+comparacao_modelos <- data.frame(
+  modelo = c(
+    "model1",
+    "model2",
+    "model2b",
+    "model2c"
+  ),
+
+  logLik = c(
+    as.numeric(logLik(model1_ml)),
+    as.numeric(logLik(model2_ml)),
+    as.numeric(logLik(model2b_ml)),
+    as.numeric(logLik(model2c_ml))
+  ),
+
+  AIC = c(
+    AIC(model1_ml),
+    AIC(model2_ml),
+    AIC(model2b_ml),
+    AIC(model2c_ml)
+  ),
+
+  BIC = c(
+    BIC(model1_ml),
+    BIC(model2_ml),
+    BIC(model2b_ml),
+    BIC(model2c_ml)
+  ),
+
+  singular = c(
+    isSingular(model1_ml),
+    isSingular(model2_ml),
+    isSingular(model2b_ml),
+    isSingular(model2c_ml)
+  )
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+print(comparacao_modelos)
+
+# LRTs informativos. Para componentes de variancia na fronteira, os p-valores
+# qui-quadrado usuais devem ser interpretados com cautela.
+lrt_model1_model2b <- anova(model1_ml, model2b_ml)
+lrt_model2b_model2 <- anova(model2b_ml, model2_ml)
+
+cat("\n============================================================\n")
+cat("COMPARACAO DOS MODELOS MISTOS (ML)\n")
+cat("============================================================\n")
+print(comparacao_modelos)
+cat("\nLRT model1 versus model2b:\n")
+print(lrt_model1_model2b)
+cat("\nLRT model2b versus model2:\n")
+print(lrt_model2b_model2)
+
+
+# ============================================================================
+# 7. MODELO FINAL MODEL2B REAJUSTADO POR REML
+# ============================================================================
+
+model2b <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = TRUE,
+  control = controle_lmer
+)
+
+if (isSingular(model2b, tol = 1e-4)) {
+  warning("O model2b final e singular; interprete os componentes aleatorios com cautela.")
+}
+
+parametros_modelo <- extrair_componentes_lmer(model2b)
+efeitos_fixos <- broom.mixed::tidy(
+  model2b,
+  effects = "fixed",
+  conf.int = TRUE,
+  conf.method = "Wald"
+)
+
+coeficientes_ensaios <- coef(model2b)$ensaio_id %>%
+  as.data.frame() %>%
+  rownames_to_column("ensaio_id") %>%
+  rename(
+    intercepto_ensaio = `(Intercept)`,
+    slope_ensaio = indice_intensidade
+  )
+
+r2_modelo <- performance::r2_nakagawa(model2b)
+
+cat("\n============================================================\n")
+cat("MODELO FINAL MODEL2B (REML)\n")
+cat("============================================================\n")
+print(summary(model2b))
+cat("\nParametros usados na simulacao de produtividade:\n")
+print(parametros_modelo)
+cat("\nR2 de Nakagawa:\n")
+print(r2_modelo)
+
+
+# ============================================================================
+# 8. GERADORES DO INDICE DE INTENSIDADE
+# ============================================================================
+
+# 8.1 SEP1 com truncamento opcional por rejeicao.
+simular_sep1 <- function(n, parametros, limites = NULL) {
+  if (n <= 0L) {
+    return(numeric(0))
+  }
+
+  gerar <- function(m) {
+    rSEP1(
+      n = m,
+      mu = parametros$mu,
+      sigma = parametros$sigma,
+      nu = parametros$nu,
+      tau = parametros$tau
+    )
+  }
+
+  if (is.null(limites)) {
+    return(gerar(n))
+  }
+
+  if (length(limites) != 2L || !all(is.finite(limites)) || limites[1] >= limites[2]) {
+    stop("limites_indice_sep1 deve ser NULL ou c(limite_inferior, limite_superior).")
+  }
+
+  resultado <- numeric(0)
+  iteracao <- 0L
+  max_iteracoes <- 10000L
+
+  while (length(resultado) < n && iteracao < max_iteracoes) {
+    iteracao <- iteracao + 1L
+    faltantes <- n - length(resultado)
+    candidatos <- gerar(max(100L, 3L * faltantes))
+    candidatos <- candidatos[
+      is.finite(candidatos) &
+        candidatos >= limites[1] &
+        candidatos <= limites[2]
+    ]
+    resultado <- c(resultado, candidatos)
+  }
+
+  if (length(resultado) < n) {
+    stop("O truncamento SEP1 teve aceitacao insuficiente; reveja os limites.")
+  }
+
+  resultado[seq_len(n)]
+}
+
+# 8.2 Interface unica para os quatro metodos de indice.
+simular_indice <- function(
+    dados_base,
+    metodo = c("sep1_global", "empirico_global", "empirico_ensaio", "observado"),
+    parametros_sep1,
+    limites_sep1 = NULL
+) {
+  metodo <- match.arg(metodo)
+  n <- nrow(dados_base)
+
+  if (metodo == "sep1_global") {
+    return(simular_sep1(n, parametros_sep1, limites_sep1))
+  }
+
+  if (metodo == "empirico_global") {
+    return(sample(dados_base$indice_intensidade, size = n, replace = TRUE))
+  }
+
+  if (metodo == "empirico_ensaio") {
+    # Reamostra separadamente dentro de cada ensaio. Assim, preserva as
+    # diferencas empiricas da distribuicao do indice entre ensaios.
+    return(
+      dados_base %>%
+        group_by(ensaio_id) %>%
+        mutate(indice_simulado = sample(indice_intensidade, n(), replace = TRUE)) %>%
+        ungroup() %>%
+        pull(indice_simulado)
+    )
+  }
+
+  dados_base$indice_intensidade
+}
+
+
+# ============================================================================
+# 9. FUNCAO COMPLETA DE SIMULACAO CONJUNTA
+# ============================================================================
+
+simular_modelo_misto <- function(
+    modelo,
+    dados_base,
+    parametros_sep1,
+    metodo_indice = c("sep1_global", "empirico_global", "empirico_ensaio", "observado"),
+    modo_efeitos = c("novos", "condicionais"),
+    limites_sep1 = NULL,
+    limite_prod = NULL,
+    seed = NULL
+) {
+  metodo_indice <- match.arg(metodo_indice)
+  modo_efeitos <- match.arg(modo_efeitos)
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  pars <- extrair_componentes_lmer(modelo)
+
+  dados_sim <- dados_base %>%
+    transmute(
+      linha_id,
+      ensaio_id = factor(ensaio_id, levels = levels(dados_base$ensaio_id)),
+      indice_observado = indice_intensidade
+    )
+
+  dados_sim$indice_intensidade <- simular_indice(
+    dados_base = dados_base,
+    metodo = metodo_indice,
+    parametros_sep1 = parametros_sep1,
+    limites_sep1 = limites_sep1
+  )
+
+  if (modo_efeitos == "novos") {
+    niveis <- levels(dados_sim$ensaio_id)
+
+    b0 <- rnorm(length(niveis), mean = 0, sd = pars$sd_intercepto)
+    b1 <- rnorm(length(niveis), mean = 0, sd = pars$sd_slope)
+    names(b0) <- niveis
+    names(b1) <- niveis
+
+    dados_sim <- dados_sim %>%
+      mutate(
+        b0_ensaio = unname(b0[as.character(ensaio_id)]),
+        b1_ensaio = unname(b1[as.character(ensaio_id)]),
+        intercepto_ensaio = pars$beta_0 + b0_ensaio,
+        slope_ensaio = pars$beta_1 + b1_ensaio
+      )
+  } else {
+    # Usa os coeficientes condicionais (efeitos fixos + BLUPs) dos ensaios
+    # observados. Esta opcao e apropriada para checagem condicional do banco.
+    coefs <- coef(modelo)$ensaio_id
+    pos <- match(as.character(dados_sim$ensaio_id), rownames(coefs))
+
+    if (anyNA(pos)) {
+      stop("Algum ensaio de dados_base nao foi encontrado nos coeficientes do modelo.")
+    }
+
+    dados_sim <- dados_sim %>%
+      mutate(
+        intercepto_ensaio = unname(coefs[pos, "(Intercept)"]),
+        slope_ensaio = unname(coefs[pos, "indice_intensidade"]),
+        b0_ensaio = intercepto_ensaio - pars$beta_0,
+        b1_ensaio = slope_ensaio - pars$beta_1
+      )
+  }
+
+  dados_sim <- dados_sim %>%
+    mutate(
+      erro_residual = rnorm(n(), mean = 0, sd = pars$sd_residual),
+      prod_latente = intercepto_ensaio +
+        slope_ensaio * indice_intensidade +
+        erro_residual,
+      prod = if (is.null(limite_prod)) {
+        prod_latente
+      } else {
+        pmax(prod_latente, limite_prod)
+      },
+      metodo_indice = metodo_indice,
+      modo_efeitos = modo_efeitos
+    )
+
+  list(
+    dados = dados_sim,
+    metricas = metricas_banco(dados_sim),
+    parametros_modelo = pars,
+    parametros_sep1 = parametros_sep1
+  )
+}
+
+
+# ============================================================================
+# 10. CENARIOS PRINCIPAIS
+# ============================================================================
+
+cenarios <- tribble(
+  ~cenario,                              ~metodo_indice,      ~modo_efeitos,
+  "SEP1 + novos efeitos",               "sep1_global",       "novos",
+  "Empirico global + novos efeitos",    "empirico_global",   "novos",
+  "Empirico por ensaio + novos efeitos","empirico_ensaio",  "novos",
+  "Empirico por ensaio + condicionais", "empirico_ensaio",  "condicionais",
+  "Indice observado + condicionais",    "observado",         "condicionais"
+)
+
+simulacoes_cenarios <- lapply(seq_len(nrow(cenarios)), function(i) {
+  simular_modelo_misto(
+    modelo = model2b,
+    dados_base = dados,
+    parametros_sep1 = parametros_sep1,
+    metodo_indice = cenarios$metodo_indice[i],
+    modo_efeitos = cenarios$modo_efeitos[i],
+    limites_sep1 = limites_indice_sep1,
+    limite_prod = limite_inferior_prod,
+    seed = semente_base + i
+  )
+})
+
+names(simulacoes_cenarios) <- cenarios$cenario
+
+dados_simulados_cenarios <- bind_rows(
+  lapply(seq_along(simulacoes_cenarios), function(i) {
+    simulacoes_cenarios[[i]]$dados %>%
+      mutate(cenario = cenarios$cenario[i], .before = 1)
+  })
+)
+
+metricas_cenarios <- bind_rows(
+  lapply(seq_along(simulacoes_cenarios), function(i) {
+    simulacoes_cenarios[[i]]$metricas %>%
+      mutate(
+        cenario = cenarios$cenario[i],
+        metodo_indice = cenarios$metodo_indice[i],
+        modo_efeitos = cenarios$modo_efeitos[i],
+        .before = 1
+      )
+  })
+)
+
+comparacao_observado_cenarios <- bind_rows(
+  metricas_observadas,
+  metricas_cenarios
+) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  ) %>%
+  mutate(diferenca = valor - valor_observado)
+
+cat("\n============================================================\n")
+cat("COMPARACAO: OBSERVADO E UMA REALIZACAO DE CADA CENARIO\n")
+cat("============================================================\n")
+print(comparacao_observado_cenarios)
+
+
+# ============================================================================
+# 11. VALIDACAO MONTE CARLO DE TODOS OS CENARIOS
+# ============================================================================
+
+validacao_lista <- vector("list", B_validacao * nrow(cenarios))
+contador <- 0L
+
+for (b in seq_len(B_validacao)) {
+  for (i in seq_len(nrow(cenarios))) {
+    contador <- contador + 1L
+
+    sim_b <- simular_modelo_misto(
+      modelo = model2b,
+      dados_base = dados,
+      parametros_sep1 = parametros_sep1,
+      metodo_indice = cenarios$metodo_indice[i],
+      modo_efeitos = cenarios$modo_efeitos[i],
+      limites_sep1 = limites_indice_sep1,
+      limite_prod = limite_inferior_prod,
+      seed = semente_base + 100000L * i + b
+    )
+
+    validacao_lista[[contador]] <- sim_b$metricas %>%
+      mutate(
+        repeticao = b,
+        cenario = cenarios$cenario[i],
+        metodo_indice = cenarios$metodo_indice[i],
+        modo_efeitos = cenarios$modo_efeitos[i],
+        .before = 1
+      )
+  }
+
+  if (b %% 100L == 0L || b == B_validacao) {
+    message("Validacao Monte Carlo: ", b, "/", B_validacao)
+  }
+}
+
+validacao_monte_carlo <- bind_rows(validacao_lista)
+
+intervalos_validacao <- validacao_monte_carlo %>%
+  group_by(cenario, metodo_indice, modo_efeitos, metrica) %>%
+  summarise(
+    media_simulada = mean(valor, na.rm = TRUE),
+    mediana_simulada = median(valor, na.rm = TRUE),
+    limite_2_5 = quantil_seguro(valor, 0.025),
+    limite_97_5 = quantil_seguro(valor, 0.975),
+    .groups = "drop"
+  ) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  ) %>%
+  mutate(
+    observado_no_intervalo_95 =
+      valor_observado >= limite_2_5 & valor_observado <= limite_97_5,
+    vies_mediano = mediana_simulada - valor_observado
+  )
+
+cat("\n============================================================\n")
+cat("INTERVALOS MONTE CARLO DE 95%\n")
+cat("============================================================\n")
+print(intervalos_validacao)
+
+
+# ============================================================================
+# 12. CORRELACOES POR ENSAIO EM UMA REALIZACAO
+# ============================================================================
+
+correlacoes_por_ensaio_observadas <- dados %>%
+  group_by(ensaio_id) %>%
+  summarise(
+    n = n(),
+    cor_pearson = cor_segura(indice_intensidade, prod, "pearson"),
+    cor_spearman = cor_segura(indice_intensidade, prod, "spearman"),
+    .groups = "drop"
+  ) %>%
+  mutate(cenario = "observado", .before = 1)
+
+correlacoes_por_ensaio_simuladas <- dados_simulados_cenarios %>%
+  group_by(cenario, ensaio_id) %>%
+  summarise(
+    n = n(),
+    cor_pearson = cor_segura(indice_intensidade, prod, "pearson"),
+    cor_spearman = cor_segura(indice_intensidade, prod, "spearman"),
+    .groups = "drop"
+  )
+
+correlacoes_por_ensaio <- bind_rows(
+  correlacoes_por_ensaio_observadas,
+  correlacoes_por_ensaio_simuladas
+)
+
+
+# ============================================================================
+# 13. GRAFICOS
+# ============================================================================
+
+# Densidade do indice.
+dados_indice_grafico <- bind_rows(
+  dados %>% transmute(cenario = "observado", indice_intensidade),
+  dados_simulados_cenarios %>% select(cenario, indice_intensidade)
+)
+
+g_densidade_indice <- ggplot(
+  dados_indice_grafico,
+  aes(x = indice_intensidade, color = cenario, fill = cenario)
+) +
+  geom_density(alpha = 0.10, linewidth = 0.8) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "Indice observado e simulado por cenario",
+    x = "Indice de intensidade",
+    y = "Densidade",
+    color = "Cenario",
+    fill = "Cenario"
+  )
+
+# Densidade da produtividade.
+dados_prod_grafico <- bind_rows(
+  dados %>% transmute(cenario = "observado", prod),
+  dados_simulados_cenarios %>% select(cenario, prod)
+)
+
+g_densidade_prod <- ggplot(
+  dados_prod_grafico,
+  aes(x = prod, color = cenario, fill = cenario)
+) +
+  geom_density(alpha = 0.10, linewidth = 0.8) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "Produtividade observada e simulada por cenario",
+    x = "Produtividade",
+    y = "Densidade",
+    color = "Cenario",
+    fill = "Cenario"
+  )
+
+# Relacao indice-produtividade em cada cenario.
+g_relacao_cenarios <- ggplot(
+  dados_simulados_cenarios,
+  aes(x = indice_intensidade, y = prod)
+) +
+  geom_point(alpha = 0.18, size = 0.7) +
+  geom_smooth(method = "lm", se = FALSE, color = "#D55E00", linewidth = 0.8) +
+  facet_wrap(~ cenario, scales = "free") +
+  theme_bw() +
+  labs(
+    title = "Relacao simulada entre indice e produtividade",
+    x = "Indice de intensidade",
+    y = "Produtividade"
+  )
+
+# Distribuicao Monte Carlo das correlacoes globais e dentro de ensaio.
+dados_cor_mc <- validacao_monte_carlo %>%
+  filter(
+    metrica %in% c(
+      "cor_pearson_global",
+      "cor_spearman_global",
+      "cor_pearson_dentro_ensaio"
+    )
+  ) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  )
+
+g_correlacoes_mc <- ggplot(dados_cor_mc, aes(x = valor)) +
+  geom_histogram(bins = 35, fill = "#56B4E9", color = "white") +
+  geom_vline(
+    aes(xintercept = valor_observado),
+    color = "#D55E00",
+    linewidth = 0.9,
+    linetype = 2
+  ) +
+  facet_grid(metrica ~ cenario, scales = "free") +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    title = "Validacao Monte Carlo das correlacoes",
+    subtitle = "Linha tracejada: valor observado",
+    x = "Correlacao simulada",
+    y = "Frequencia"
+  )
+
+# Diagnostico simples do modelo final.
+diagnostico_modelo <- tibble(
+  ajustado = fitted(model2b),
+  residuo = resid(model2b),
+  residuo_padronizado = resid(model2b) / sigma(model2b)
+)
+
+g_residuos <- ggplot(diagnostico_modelo, aes(x = ajustado, y = residuo_padronizado)) +
+  geom_point(alpha = 0.35) +
+  geom_hline(yintercept = 0, linetype = 2, color = "#D55E00") +
+  geom_smooth(se = FALSE, method = "loess", color = "#0072B2") +
+  theme_bw() +
+  labs(
+    title = "Residuos padronizados versus valores ajustados",
+    x = "Valor ajustado",
+    y = "Residuo padronizado"
+  )
+
+
+# ============================================================================
+# 14. SALVAR RESULTADOS
+# ============================================================================
+
+write.csv(
+  estrutura_ensaios,
+  file.path(dir_saida, "estrutura_ensaios.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_distribuicoes,
+  file.path(dir_saida, "comparacao_distribuicoes.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  parametros_sep1,
+  file.path(dir_saida, "parametros_sep1.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_modelos,
+  file.path(dir_saida, "comparacao_modelos_mistos.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  efeitos_fixos,
+  file.path(dir_saida, "efeitos_fixos_model2b.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  coeficientes_ensaios,
+  file.path(dir_saida, "coeficientes_por_ensaio.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  parametros_modelo,
+  file.path(dir_saida, "parametros_modelo.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  dados_simulados_cenarios,
+  file.path(dir_saida, "dados_simulados_cenarios.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_observado_cenarios,
+  file.path(dir_saida, "comparacao_observado_cenarios.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  validacao_monte_carlo,
+  file.path(dir_saida, "validacao_monte_carlo.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  intervalos_validacao,
+  file.path(dir_saida, "intervalos_validacao.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  correlacoes_por_ensaio,
+  file.path(dir_saida, "correlacoes_por_ensaio.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  as.data.frame(lrt_model1_model2b) %>% rownames_to_column("modelo"),
+  file.path(dir_saida, "lrt_model1_model2b.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  as.data.frame(lrt_model2b_model2) %>% rownames_to_column("modelo"),
+  file.path(dir_saida, "lrt_model2b_model2.csv"),
+  row.names = FALSE
+)
+
+saveRDS(model2b, file.path(dir_saida, "model2b_final.rds"))
+saveRDS(fit_sep1, file.path(dir_saida, "ajuste_sep1.rds"))
+
+capture.output(
+  sessionInfo(),
+  file = file.path(dir_saida, "sessionInfo.txt")
+)
+
+capture.output(
+  summary(model2b),
+  file = file.path(dir_saida, "resumo_model2b.txt")
+)
+
+ggsave(
+  file.path(dir_saida, "ajuste_sep1.png"),
+  g_ajuste_sep1,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+ggsave(
+  file.path(dir_saida, "densidade_indice_cenarios.png"),
+  g_densidade_indice,
+  width = 11,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  file.path(dir_saida, "densidade_prod_cenarios.png"),
+  g_densidade_prod,
+  width = 11,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  file.path(dir_saida, "relacao_indice_prod_cenarios.png"),
+  g_relacao_cenarios,
+  width = 13,
+  height = 9,
+  dpi = 300
+)
+
+ggsave(
+  file.path(dir_saida, "validacao_correlacoes_monte_carlo.png"),
+  g_correlacoes_mc,
+  width = 18,
+  height = 10,
+  dpi = 300
+)
+
+ggsave(
+  file.path(dir_saida, "diagnostico_residuos_model2b.png"),
+  g_residuos,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+
+# ============================================================================
+# 15. RESUMO FINAL NO CONSOLE
+# ============================================================================
+
+cat("\n============================================================\n")
+cat("ANALISE CONCLUIDA\n")
+cat("============================================================\n")
+cat("Distribuicao parametrica do indice: SEP1\n")
+cat("Alternativas empiricas: global e dentro de ensaio_id\n")
+cat("Modelo de produtividade: model2b\n")
+cat("Cenarios avaliados:", nrow(cenarios), "\n")
+cat("Repeticoes Monte Carlo por cenario:", B_validacao, "\n")
+cat("Resultados salvos em:", normalizePath(dir_saida), "\n\n")
+
+cat("Leitura recomendada dos cenarios:\n")
+cat("1. 'SEP1 + novos efeitos': simulacao generativa parametrica.\n")
+cat("2. 'Empirico global + novos efeitos': preserva apenas a marginal do indice.\n")
+cat("3. 'Empirico por ensaio + novos efeitos': preserva a distribuicao do indice por ensaio, mas sorteia novos efeitos.\n")
+cat("4. 'Empirico por ensaio + condicionais': validacao dos ensaios observados com reamostragem do indice.\n")
+cat("5. 'Indice observado + condicionais': benchmark que simula somente o erro residual.\n")
+
+```
+
+```{r}
+ma_c_reg = ts  %>%
+  #dplyr::select(active_ingredient, block, sev,yld) %>%
+  group_by(cultivar) %>% 
+  do(tidy(lm(.$prod ~ .$indice_intensidade)))
+
+
+ma_c_reg = ma_c_reg |> 
+filter(term %in% c("(Intercept)",".$indice_intensidade"))
+ 
+ma_c_reg[ma_c_reg$term== "(Intercept)",c("parameters")] <- "Intercept"
+ma_c_reg[ma_c_reg$term== ".$indice_intensidade",c("parameters")] <- "Slope"
+
+res_b0 = ma_c_reg |> 
+  filter(parameters == "Intercept")  %>% 
+  filter(!estimate < 0)
+
+res_b1= ma_c_reg %>% 
+  filter(parameters == "Slope") %>% 
+  filter(!estimate > 0)
+
+mean(res_b0$estimate)
+```
+
+```{r}
+intercept_tss_res = ma_c_reg |> 
+  filter(parameters == "Intercept")  %>% 
+  filter(!estimate < 0)
+
+mean_intercept_res = mean(intercept_tss_res$estimate)
+sd_intercept_res = sd(intercept_tss_res$estimate)
+
+plot(ecdf(intercept_tss_res$estimate))
+curve(pnorm(x, mean_intercept_res,sd_intercept_res), add = T, col = "red")
+```
+
+```{r}
+Fx_res_b0 = environment(ecdf(intercept_tss_res$estimate))$y
+x_res_b0= environment(ecdf(intercept_tss_res$estimate))$x
+ks.test(Fx_res_b0, pnorm(x_res_b0, mean(intercept_tss_res$estimate), sd(intercept_tss_res$estimate)))
+```
+```{r}
+plot(Fx_res_b0, pnorm(x_res_b0, mean(intercept_tss_res$estimate), sd(intercept_tss_res$estimate)))
+abline(a=0,b=1)
+```
+
+```{r}
+intercep_plot_res = intercept_tss_res %>% 
+  ggplot(aes(estimate))+
+  geom_histogram(aes(y = ..density..), bins = 8,color = "white", fill = "#FF4917")+
+  #stat_function(fun=function(x) dnorm(x, mean_intercept_res, sd_intercept_res), color ="black", size =1.2)+
+  theme_bw()+
+  labs(x="Intercept (kg/ha)", y = "Density")
+intercep_plot_res
+```
+
+```{r}
+slope_tss_res = ma_c_reg |> 
+  filter(parameters == "Slope") %>% 
+  filter(!estimate > 0)
+  
+
+mean_slope = mean(slope_tss_res$estimate)
+sd_slope = sd(slope_tss_res$estimate)
+
+plot(ecdf(slope_tss_res$estimate))
+curve(pnorm(x, mean_slope, sd_slope), add = T, col = "red")
+```
+```{r}
+library(minpack.lm)
+Fx =environment(ecdf(-slope_tss_res$estimate))$y
+x = environment(ecdf(-slope_tss_res$estimate))$x
+
+slope_reg = nlsLM(Fx ~ pgamma(x, shape, rate,log = FALSE) ,
+      start = c(shape = 2.5, rate = 0.13),
+      control = nls.lm.control(maxiter = 1024))
+summary(slope_reg)
+
+
+shape_res = summary(slope_reg)$coef[1]
+rate_res = summary(slope_reg)$coef[2]
+
+Fx =environment(ecdf(-slope_tss_res$estimate))$y
+x = environment(ecdf(-slope_tss_res$estimate))$x
+ks.test(Fx, pgamma(x, shape_res, rate_res))
+```
+```{r}
+slope_plot_res = slope_tss_res %>% 
+  ggplot(aes(estimate))+
+ geom_histogram(aes(y = ..density..),bins = 12, color = "white", fill = "#159EE6")+
+  theme_bw()+
+  labs(x="Slope (kg/p.p.)", y = "Density")
+slope_plot_res
+```
+```{r}
+slope_coefficient_res = ma_c_reg |> 
+  dplyr::filter(parameters == "Slope") |> 
+  #filter(estimate < 0) %>% 
+  dplyr::group_by(cultivar) |> 
+  summarise(
+    Slope = estimate
+  )
+
+slope_coefficient_res[,1] = NULL
+
+slope_coefficient_res |> 
+  filter(!Slope == "NA") |> 
+  summarise(
+mean = mean(Slope))
+```
+```{r}
+intercept_coefficient_res = ma_c_reg |> 
+  filter(parameters == "Intercept") |>
+  group_by(cultivar) |> 
+  summarise(
+    Intercept = estimate
+  )
+
+mean(intercept_coefficient_res$Intercept)
+```
+```{r}
+regression_res = cbind(slope_coefficient_res,intercept_coefficient_res)
+regression_res = regression_res %>% 
+  filter(Slope <0)
+
+correlation <- function(x, y) {
+  if (length(x) != length(y)) {
+    stop("Os vetores 'x' e 'y' devem ter o mesmo comprimento")
+  }
+  
+  cor_result <- cor(x, y, use = "complete.obs")
+  
+  return(cor_result)
+}
+
+regression_res1 = regression_res |> 
+  filter(!Slope < -1000)
+
+correlation(regression_res$Slope, regression_res$Intercept)
+
+regression_res |> 
+ # filter(!Slope < -1000) |> 
+  ggplot(aes(Slope, Intercept))+
+  geom_point()
+
+
+j_res<-gera.norm.bid.geral(10000,0.51,0,0,1,1)
+
+plot(j_res[,1],j_res[,2])
+
+summary(ts$indice_intensidade)
+```
+# WORKSTATION
+Usar esses scripts
+
+
+```{r}
+library(tidyverse)
+library(dplyr)
+library(readxl)
+library(lme4)
+library(broom)
+library(ggplot2)
+library(cowplot)
+library(gsheet)
+```
+
+```{r}
+ts = gsheet2tbl("https://docs.google.com/spreadsheets/d/1o9YY_2wC-SyeeMROuotp1uaOkKlCvsQW/edit?usp=sharing&ouid=112586075609758894128&rtpof=true&sd=true")
+
+ts$prod = ts$prod*15
+
+ts = ts %>% 
+  filter(!is.na(indice_intensidade)) %>% 
+  filter(!is.na(prod))
+```
+
+## MODELOS E TESTE DE INTENSIDADE
+```{r}
+# ============================================================================
+# SIMULACAO CONJUNTA DO INDICE DE INTENSIDADE E DA PRODUTIVIDADE
+#
+# Indice de intensidade:
+#   1) Skew Exponential Power tipo 1 (SEP1; simulacao parametrica)
+#   2) Reamostragem empirica global
+#   3) Reamostragem empirica dentro de ensaio_id
+#   4) Valores observados (benchmark de validacao condicional)
+#
+# Produtividade:
+#   prod_ij = (beta_0 + b0_j) + (beta_1 + b1_j) * indice_ij + erro_ij
+#
+# Modelo final:
+#   prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id)
+#
+# O script separa dois objetivos:
+#   A) simulacao generativa de novos efeitos de ensaio;
+#   B) validacao condicional dos ensaios observados.
+# ============================================================================
+
+
+
+
+# ============================================================================
+# 0. PACOTES
+# ============================================================================
+
+
+pacotes <- c(
+  "dplyr",
+  "tidyr",
+  "tibble",
+  "ggplot2",
+  "lme4",
+  "lmerTest",
+  "broom.mixed",
+  "performance",
+  "gamlss",
+  "gamlss.dist",
+  "future",
+  "future.apply",
+  "progressr"
+)
+
+
+pacotes_ausentes <- pacotes[!pacotes %in% rownames(installed.packages())]
+
+
+if (length(pacotes_ausentes) > 0L) {
+  install.packages(pacotes_ausentes, dependencies = TRUE)
+}
+
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(tibble)
+  library(ggplot2)
+  library(lme4)
+  library(lmerTest)
+  library(broom.mixed)
+  library(performance)
+  library(gamlss)
+  library(gamlss.dist)
+  library(future)
+  library(future.apply)
+  library(progressr)
+})
+
+
+
+
+# ============================================================================
+# 1. CONFIGURACOES
+# ============================================================================
+
+
+set.seed(123)
+
+
+# O objeto ts deve estar no ambiente e conter, no minimo:
+#   prod, indice_intensidade e ensaio_id.
+# Se houver varias cultivares, informe o nome exato; caso contrario, use NULL.
+cultivar_alvo <- NULL
+
+
+# Numero de repeticoes da validacao Monte Carlo.
+B_validacao <- 1000L
+
+
+# Semente-base usada nas simulacoes.
+semente_base <- 123L
+
+
+# Numero fixo de processos R usados na validacao paralela.
+# Evita a inicializacao excessiva e o consumo de memoria observado com 79 workers.
+n_workers <- 32L
+
+
+# Permite a exportacao dos objetos necessarios aos workers e ativa uma barra
+# de progresso textual inclusive em execucoes nao interativas.
+options(
+  future.globals.maxSize = 8 * 1024^3,
+  progressr.enable = TRUE
+)
+progressr::handlers("txtprogressbar")
+
+
+# Limites opcionais para a simulacao SEP1.
+# NULL: sem truncamento.
+# Para restringir ao intervalo observado, descomente a linha apos preparar dados:
+# limites_indice_sep1 <- range(dados$indice_intensidade, na.rm = TRUE)
+limites_indice_sep1 <- NULL
+
+
+# Limite inferior opcional da produtividade.
+# NULL mantem exatamente o modelo gaussiano do lmer.
+# Use 0 apenas em uma analise de sensibilidade, pois truncar altera a distribuicao.
+limite_inferior_prod <- NULL
+
+
+# Pasta de resultados.
+dir_saida <- "resultados_simulacao_sep1_empirica"
+dir.create(dir_saida, showWarnings = FALSE, recursive = TRUE)
+
+
+
+
+# ============================================================================
+# 2. FUNCOES AUXILIARES GERAIS
+# ============================================================================
+
+
+cor_segura <- function(x, y, method = "pearson") {
+  ok <- is.finite(x) & is.finite(y)
+  x <- x[ok]
+  y <- y[ok]
+
+
+  if (length(x) < 3L || length(unique(x)) < 2L || length(unique(y)) < 2L) {
+    return(NA_real_)
+  }
+
+
+  suppressWarnings(cor(x, y, method = method))
+}
+
+
+quantil_seguro <- function(x, prob) {
+  as.numeric(quantile(x, probs = prob, na.rm = TRUE, names = FALSE, type = 7))
+}
+
+
+extrair_parametros_gamlss <- function(ajuste) {
+  tibble(
+    mu = ajuste$mu.fv[1],
+    sigma = ajuste$sigma.fv[1],
+    nu = ajuste$nu.fv[1],
+    tau = ajuste$tau.fv[1]
+  )
+}
+
+
+extrair_componentes_lmer <- function(modelo) {
+  vc <- as.data.frame(VarCorr(modelo))
+
+
+  sd_intercepto <- vc %>%
+    filter(var1 == "(Intercept)", is.na(var2)) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+
+  sd_slope <- vc %>%
+    filter(var1 == "indice_intensidade", is.na(var2)) %>%
+    slice(1) %>%
+    pull(sdcor)
+
+
+  if (length(sd_intercepto) != 1L || !is.finite(sd_intercepto)) {
+    stop("Nao foi possivel extrair o desvio-padrao do intercepto aleatorio.")
+  }
+
+
+  if (length(sd_slope) != 1L || !is.finite(sd_slope)) {
+    stop("Nao foi possivel extrair o desvio-padrao do slope aleatorio.")
+  }
+
+
+  tibble(
+    beta_0 = unname(fixef(modelo)[["(Intercept)"]]),
+    beta_1 = unname(fixef(modelo)[["indice_intensidade"]]),
+    sd_intercepto = sd_intercepto,
+    sd_slope = sd_slope,
+    sd_residual = sigma(modelo)
+  )
+}
+
+
+
+
+# ============================================================================
+# 3. PREPARACAO DOS DADOS
+# ============================================================================
+
+
+# Usa exclusivamente um objeto chamado `ts` criado pelo usuario no ambiente
+# global. Isso evita confundir o banco com a funcao stats::ts().
+if (!exists("ts", envir = .GlobalEnv, inherits = FALSE)) {
+  stop("O objeto 'ts' nao foi encontrado no ambiente global do R.")
+}
+
+
+dados <- get("ts", envir = .GlobalEnv, inherits = FALSE)
+
+if (!is.data.frame(dados)) {
+  stop("O objeto 'ts' deve ser um data.frame, tibble ou classe compativel.")
+}
+
+
+colunas_necessarias <- c("prod", "indice_intensidade", "ensaio_id")
+colunas_ausentes <- setdiff(colunas_necessarias, names(dados))
+
+
+if (length(colunas_ausentes) > 0L) {
+  stop(
+    "Colunas ausentes em ts: ",
+    paste(colunas_ausentes, collapse = ", ")
+  )
+}
+
+
+if (!is.null(cultivar_alvo)) {
+  if (!"cultivar" %in% names(dados)) {
+    stop("cultivar_alvo foi definido, mas a coluna 'cultivar' nao existe em ts.")
+  }
+
+
+  dados <- dados %>% filter(cultivar == cultivar_alvo)
+}
+
+
+dados <- dados %>%
+  mutate(
+    prod = as.numeric(prod),
+    indice_intensidade = as.numeric(indice_intensidade),
+    ensaio_id = factor(ensaio_id)
+  ) %>%
+  filter(
+    is.finite(prod),
+    is.finite(indice_intensidade),
+    !is.na(ensaio_id)
+  ) %>%
+  droplevels() %>%
+  mutate(linha_id = row_number())
+
+
+if (nrow(dados) == 0L) {
+  stop("Nenhuma observacao completa foi encontrada.")
+}
+
+
+if (nlevels(dados$ensaio_id) < 3L) {
+  warning("Ha menos de tres ensaios; os componentes aleatorios podem ser instaveis.")
+}
+
+
+estrutura_ensaios <- dados %>% count(ensaio_id, name = "n")
+
+
+cat("\n============================================================\n")
+cat("RESUMO DOS DADOS\n")
+cat("============================================================\n")
+cat("Observacoes:", nrow(dados), "\n")
+cat("Ensaios:", nlevels(dados$ensaio_id), "\n\n")
+print(estrutura_ensaios)
+cat("\nIndice de intensidade:\n")
+print(summary(dados$indice_intensidade))
+cat("\nProdutividade:\n")
+print(summary(dados$prod))
+
+
+
+
+# ============================================================================
+# 4. ESTATISTICAS OBSERVADAS
+# ============================================================================
+
+
+metricas_banco <- function(df) {
+  df_centrado <- df %>%
+    group_by(ensaio_id) %>%
+    mutate(
+      indice_c = indice_intensidade - mean(indice_intensidade, na.rm = TRUE),
+      prod_c = prod - mean(prod, na.rm = TRUE)
+    ) %>%
+    ungroup()
+
+
+  tibble(
+    metrica = c(
+      "indice_media",
+      "indice_mediana",
+      "indice_dp",
+      "indice_q01",
+      "indice_q05",
+      "indice_q50",
+      "indice_q95",
+      "indice_q99",
+      "indice_min",
+      "indice_max",
+      "prod_media",
+      "prod_mediana",
+      "prod_dp",
+      "prod_q01",
+      "prod_q05",
+      "prod_q50",
+      "prod_q95",
+      "prod_q99",
+      "prod_min",
+      "prod_max",
+      "prop_prod_negativa",
+      "cor_pearson_global",
+      "cor_spearman_global",
+      "cor_pearson_dentro_ensaio"
+    ),
+    valor = c(
+      mean(df$indice_intensidade, na.rm = TRUE),
+      median(df$indice_intensidade, na.rm = TRUE),
+      sd(df$indice_intensidade, na.rm = TRUE),
+      quantil_seguro(df$indice_intensidade, 0.01),
+      quantil_seguro(df$indice_intensidade, 0.05),
+      quantil_seguro(df$indice_intensidade, 0.50),
+      quantil_seguro(df$indice_intensidade, 0.95),
+      quantil_seguro(df$indice_intensidade, 0.99),
+      min(df$indice_intensidade, na.rm = TRUE),
+      max(df$indice_intensidade, na.rm = TRUE),
+      mean(df$prod, na.rm = TRUE),
+      median(df$prod, na.rm = TRUE),
+      sd(df$prod, na.rm = TRUE),
+      quantil_seguro(df$prod, 0.01),
+      quantil_seguro(df$prod, 0.05),
+      quantil_seguro(df$prod, 0.50),
+      quantil_seguro(df$prod, 0.95),
+      quantil_seguro(df$prod, 0.99),
+      min(df$prod, na.rm = TRUE),
+      max(df$prod, na.rm = TRUE),
+      mean(df$prod < 0, na.rm = TRUE),
+      cor_segura(df$indice_intensidade, df$prod, "pearson"),
+      cor_segura(df$indice_intensidade, df$prod, "spearman"),
+      cor_segura(df_centrado$indice_c, df_centrado$prod_c, "pearson")
+    )
+  )
+}
+
+
+metricas_observadas <- metricas_banco(dados) %>%
+  mutate(
+    cenario = "observado",
+    metodo_indice = "observado",
+    modo_efeitos = "observados"
+  ) %>%
+  select(cenario, metodo_indice, modo_efeitos, everything())
+
+
+cat("\n============================================================\n")
+cat("METRICAS OBSERVADAS\n")
+cat("============================================================\n")
+print(metricas_observadas)
+
+
+
+
+# ============================================================================
+# 5. AJUSTE E COMPARACAO DAS DISTRIBUICOES DO INDICE
+# ============================================================================
+
+
+# Todos os modelos abaixo sao de intercepto apenas e descrevem a distribuicao
+# marginal do indice. SEP1 sera usada na simulacao parametrica.
+dados_distribuicao <- dados %>% select(indice_intensidade)
+
+
+fit_normal <- gamlss(
+  indice_intensidade ~ 1,
+  family = NO,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+
+fit_t <- gamlss(
+  indice_intensidade ~ 1,
+  family = TF,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+
+fit_jsu <- gamlss(
+  indice_intensidade ~ 1,
+  family = JSU,
+  data = dados_distribuicao,
+  trace = FALSE
+)
+
+
+fit_sep1 <- gamlss(
+  indice_intensidade ~ 1,
+  family = SEP1,
+  data = dados_distribuicao,
+  trace = FALSE,
+  control = gamlss.control(n.cyc = 200, trace = FALSE)
+)
+
+
+ajustes_distribuicoes <- list(
+  Normal = fit_normal,
+  `t de Student` = fit_t,
+  `Johnson SU` = fit_jsu,
+  `Skew exponential power SEP1` = fit_sep1
+)
+
+
+comparacao_distribuicoes <- bind_rows(
+  lapply(names(ajustes_distribuicoes), function(nome) {
+    ajuste <- ajustes_distribuicoes[[nome]]
+    tibble(
+      distribuicao = nome,
+      logLik = as.numeric(logLik(ajuste)),
+      gl = attr(logLik(ajuste), "df"),
+      AIC = AIC(ajuste),
+      BIC = BIC(ajuste)
+    )
+  })
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+
+parametros_sep1 <- extrair_parametros_gamlss(fit_sep1)
+
+
+cat("\n============================================================\n")
+cat("COMPARACAO DAS DISTRIBUICOES DO INDICE\n")
+cat("============================================================\n")
+print(comparacao_distribuicoes)
+
+
+cat("\nParametros SEP1 estimados:\n")
+print(parametros_sep1)
+
+
+# Diagnostico da densidade SEP1.
+grade_indice <- seq(
+  min(dados$indice_intensidade),
+  max(dados$indice_intensidade),
+  length.out = 800
+)
+
+
+densidade_sep1 <- tibble(
+  indice_intensidade = grade_indice,
+  densidade = dSEP1(
+    grade_indice,
+    mu = parametros_sep1$mu,
+    sigma = parametros_sep1$sigma,
+    nu = parametros_sep1$nu,
+    tau = parametros_sep1$tau
+  )
+)
+
+
+g_ajuste_sep1 <- ggplot(dados, aes(x = indice_intensidade)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40,
+                 fill = "grey80", color = "white") +
+  geom_line(
+    data = densidade_sep1,
+    aes(y = densidade),
+    color = "#D55E00",
+    linewidth = 1.1
+  ) +
+  theme_bw() +
+  labs(
+    title = "Ajuste SEP1 ao indice de intensidade",
+    x = "Indice de intensidade",
+    y = "Densidade"
+  )
+
+
+# Diagnosticos padrao do GAMLSS em PDF.
+pdf(file.path(dir_saida, "diagnosticos_sep1.pdf"), width = 9, height = 7)
+par(mfrow = c(2, 2))
+plot(fit_sep1)
+par(mfrow = c(1, 1))
+wp(fit_sep1)
+dev.off()
+
+
+
+
+# ============================================================================
+# 6. COMPARACAO DOS MODELOS MISTOS POR ML
+# ============================================================================
+
+
+controle_lmer <- lmerControl(
+  optimizer = "bobyqa",
+  optCtrl = list(maxfun = 200000)
+)
+
+
+model1_ml <- lmer(
+  prod ~ indice_intensidade + (1 | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+
+model2_ml <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+
+model2b_ml <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+
+model2c_ml <- lmer(
+  prod ~ indice_intensidade +
+    (1 | ensaio_id) +
+    (0 + indice_intensidade | ensaio_id),
+  data = dados,
+  REML = FALSE,
+  control = controle_lmer
+)
+
+
+modelos_ml <- list(
+  model1 = model1_ml,
+  model2 = model2_ml,
+  model2b = model2b_ml,
+  model2c = model2c_ml
+)
+
+
+# Valida explicitamente os quatro objetos antes de calcular logLik/AIC/BIC.
+# A comparacao abaixo referencia diretamente cada ajuste, impedindo que
+# stats::logLik() seja aplicado acidentalmente a um nome de modelo (character).
+classes_modelos_validas <- vapply(
+  modelos_ml,
+  inherits,
+  logical(1),
+  what = "merMod"
+)
+
+if (!all(classes_modelos_validas)) {
+  stop(
+    "Os seguintes objetos nao sao modelos merMod: ",
+    paste(names(classes_modelos_validas)[!classes_modelos_validas], collapse = ", ")
+  )
+}
+
+loglik_model1 <- stats::logLik(model1_ml)
+loglik_model2 <- stats::logLik(model2_ml)
+loglik_model2b <- stats::logLik(model2b_ml)
+loglik_model2c <- stats::logLik(model2c_ml)
+
+comparacao_modelos <- tibble(
+  modelo = c("model1", "model2", "model2b", "model2c"),
+  descricao = c(
+    "intercepto aleatorio",
+    "intercepto e slope correlacionados",
+    "intercepto e slope independentes",
+    "parametrizacao explicita equivalente a model2b"
+  ),
+  logLik = c(
+    as.numeric(loglik_model1),
+    as.numeric(loglik_model2),
+    as.numeric(loglik_model2b),
+    as.numeric(loglik_model2c)
+  ),
+  gl = c(
+    attr(loglik_model1, "df"),
+    attr(loglik_model2, "df"),
+    attr(loglik_model2b, "df"),
+    attr(loglik_model2c, "df")
+  ),
+  AIC = c(
+    stats::AIC(model1_ml),
+    stats::AIC(model2_ml),
+    stats::AIC(model2b_ml),
+    stats::AIC(model2c_ml)
+  ),
+  BIC = c(
+    stats::BIC(model1_ml),
+    stats::BIC(model2_ml),
+    stats::BIC(model2b_ml),
+    stats::BIC(model2c_ml)
+  ),
+  singular = c(
+    lme4::isSingular(model1_ml, tol = 1e-4),
+    lme4::isSingular(model2_ml, tol = 1e-4),
+    lme4::isSingular(model2b_ml, tol = 1e-4),
+    lme4::isSingular(model2c_ml, tol = 1e-4)
+  )
+) %>%
+  mutate(
+    delta_AIC = AIC - min(AIC),
+    delta_BIC = BIC - min(BIC)
+  ) %>%
+  arrange(AIC)
+
+
+# LRTs informativos. Para componentes de variancia na fronteira, os p-valores
+# qui-quadrado usuais devem ser interpretados com cautela.
+lrt_model1_model2b <- anova(model1_ml, model2b_ml)
+lrt_model2b_model2 <- anova(model2b_ml, model2_ml)
+
+
+cat("\n============================================================\n")
+cat("COMPARACAO DOS MODELOS MISTOS (ML)\n")
+cat("============================================================\n")
+print(comparacao_modelos)
+cat("\nLRT model1 versus model2b:\n")
+print(lrt_model1_model2b)
+cat("\nLRT model2b versus model2:\n")
+print(lrt_model2b_model2)
+
+
+
+
+# ============================================================================
+# 7. MODELO FINAL MODEL2B REAJUSTADO POR REML
+# ============================================================================
+
+
+model2b <- lmer(
+  prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id),
+  data = dados,
+  REML = TRUE,
+  control = controle_lmer
+)
+
+
+if (isSingular(model2b, tol = 1e-4)) {
+  warning("O model2b final e singular; interprete os componentes aleatorios com cautela.")
+}
+
+
+parametros_modelo <- extrair_componentes_lmer(model2b)
+efeitos_fixos <- broom.mixed::tidy(
+  model2b,
+  effects = "fixed",
+  conf.int = TRUE,
+  conf.method = "Wald"
+)
+
+
+coeficientes_ensaios <- coef(model2b)$ensaio_id %>%
+  as.data.frame() %>%
+  rownames_to_column("ensaio_id") %>%
+  rename(
+    intercepto_ensaio = `(Intercept)`,
+    slope_ensaio = indice_intensidade
+  )
+
+
+r2_modelo <- performance::r2_nakagawa(model2b)
+
+
+cat("\n============================================================\n")
+cat("MODELO FINAL MODEL2B (REML)\n")
+cat("============================================================\n")
+print(summary(model2b))
+cat("\nParametros usados na simulacao de produtividade:\n")
+print(parametros_modelo)
+cat("\nR2 de Nakagawa:\n")
+print(r2_modelo)
+
+
+
+
+# ============================================================================
+# 8. GERADORES DO INDICE DE INTENSIDADE
+# ============================================================================
+
+
+# 8.1 SEP1 com truncamento opcional por rejeicao.
+simular_sep1 <- function(n, parametros, limites = NULL) {
+  if (n <= 0L) {
+    return(numeric(0))
+  }
+
+
+  gerar <- function(m) {
+    rSEP1(
+      n = m,
+      mu = parametros$mu,
+      sigma = parametros$sigma,
+      nu = parametros$nu,
+      tau = parametros$tau
+    )
+  }
+
+
+  if (is.null(limites)) {
+    return(gerar(n))
+  }
+
+
+  if (length(limites) != 2L || !all(is.finite(limites)) || limites[1] >= limites[2]) {
+    stop("limites_indice_sep1 deve ser NULL ou c(limite_inferior, limite_superior).")
+  }
+
+
+  resultado <- numeric(0)
+  iteracao <- 0L
+  max_iteracoes <- 10000L
+
+
+  while (length(resultado) < n && iteracao < max_iteracoes) {
+    iteracao <- iteracao + 1L
+    faltantes <- n - length(resultado)
+    candidatos <- gerar(max(100L, 3L * faltantes))
+    candidatos <- candidatos[
+      is.finite(candidatos) &
+        candidatos >= limites[1] &
+        candidatos <= limites[2]
+    ]
+    resultado <- c(resultado, candidatos)
+  }
+
+
+  if (length(resultado) < n) {
+    stop("O truncamento SEP1 teve aceitacao insuficiente; reveja os limites.")
+  }
+
+
+  resultado[seq_len(n)]
+}
+
+
+# 8.2 Interface unica para os quatro metodos de indice.
+simular_indice <- function(
+    dados_base,
+    metodo = c("sep1_global", "empirico_global", "empirico_ensaio", "observado"),
+    parametros_sep1,
+    limites_sep1 = NULL
+) {
+  metodo <- match.arg(metodo)
+  n <- nrow(dados_base)
+
+
+  if (metodo == "sep1_global") {
+    return(simular_sep1(n, parametros_sep1, limites_sep1))
+  }
+
+
+  if (metodo == "empirico_global") {
+    return(sample(dados_base$indice_intensidade, size = n, replace = TRUE))
+  }
+
+
+  if (metodo == "empirico_ensaio") {
+    # Reamostra separadamente dentro de cada ensaio. Assim, preserva as
+    # diferencas empiricas da distribuicao do indice entre ensaios.
+    return(
+      dados_base %>%
+        group_by(ensaio_id) %>%
+        mutate(indice_simulado = sample(indice_intensidade, n(), replace = TRUE)) %>%
+        ungroup() %>%
+        pull(indice_simulado)
+    )
+  }
+
+
+  dados_base$indice_intensidade
+}
+
+
+
+
+# ============================================================================
+# 9. FUNCAO COMPLETA DE SIMULACAO CONJUNTA
+# ============================================================================
+
+
+simular_modelo_misto <- function(
+    modelo,
+    dados_base,
+    parametros_sep1,
+    metodo_indice = c("sep1_global", "empirico_global", "empirico_ensaio", "observado"),
+    modo_efeitos = c("novos", "condicionais"),
+    limites_sep1 = NULL,
+    limite_prod = NULL,
+    seed = NULL
+) {
+  metodo_indice <- match.arg(metodo_indice)
+  modo_efeitos <- match.arg(modo_efeitos)
+
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+
+  pars <- extrair_componentes_lmer(modelo)
+
+
+  dados_sim <- dados_base %>%
+    transmute(
+      linha_id,
+      ensaio_id = factor(ensaio_id, levels = levels(dados_base$ensaio_id)),
+      indice_observado = indice_intensidade
+    )
+
+
+  dados_sim$indice_intensidade <- simular_indice(
+    dados_base = dados_base,
+    metodo = metodo_indice,
+    parametros_sep1 = parametros_sep1,
+    limites_sep1 = limites_sep1
+  )
+
+
+  if (modo_efeitos == "novos") {
+    niveis <- levels(dados_sim$ensaio_id)
+
+
+    b0 <- rnorm(length(niveis), mean = 0, sd = pars$sd_intercepto)
+    b1 <- rnorm(length(niveis), mean = 0, sd = pars$sd_slope)
+    names(b0) <- niveis
+    names(b1) <- niveis
+
+
+    dados_sim <- dados_sim %>%
+      mutate(
+        b0_ensaio = unname(b0[as.character(ensaio_id)]),
+        b1_ensaio = unname(b1[as.character(ensaio_id)]),
+        intercepto_ensaio = pars$beta_0 + b0_ensaio,
+        slope_ensaio = pars$beta_1 + b1_ensaio
+      )
+  } else {
+    # Usa os coeficientes condicionais (efeitos fixos + BLUPs) dos ensaios
+    # observados. Esta opcao e apropriada para checagem condicional do banco.
+    coefs <- coef(modelo)$ensaio_id
+    pos <- match(as.character(dados_sim$ensaio_id), rownames(coefs))
+
+
+    if (anyNA(pos)) {
+      stop("Algum ensaio de dados_base nao foi encontrado nos coeficientes do modelo.")
+    }
+
+
+    dados_sim <- dados_sim %>%
+      mutate(
+        intercepto_ensaio = unname(coefs[pos, "(Intercept)"]),
+        slope_ensaio = unname(coefs[pos, "indice_intensidade"]),
+        b0_ensaio = intercepto_ensaio - pars$beta_0,
+        b1_ensaio = slope_ensaio - pars$beta_1
+      )
+  }
+
+
+  dados_sim <- dados_sim %>%
+    mutate(
+      erro_residual = rnorm(n(), mean = 0, sd = pars$sd_residual),
+      prod_latente = intercepto_ensaio +
+        slope_ensaio * indice_intensidade +
+        erro_residual,
+      prod = if (is.null(limite_prod)) {
+        prod_latente
+      } else {
+        pmax(prod_latente, limite_prod)
+      },
+      metodo_indice = metodo_indice,
+      modo_efeitos = modo_efeitos
+    )
+
+
+  list(
+    dados = dados_sim,
+    metricas = metricas_banco(dados_sim),
+    parametros_modelo = pars,
+    parametros_sep1 = parametros_sep1
+  )
+}
+
+
+
+
+# ============================================================================
+# 10. CENARIOS PRINCIPAIS
+# ============================================================================
+
+
+cenarios <- tribble(
+  ~cenario,                              ~metodo_indice,      ~modo_efeitos,
+  "SEP1 + novos efeitos",               "sep1_global",       "novos",
+  "Empirico global + novos efeitos",    "empirico_global",   "novos",
+  "Empirico por ensaio + novos efeitos","empirico_ensaio",  "novos",
+  "Empirico por ensaio + condicionais", "empirico_ensaio",  "condicionais",
+  "Indice observado + condicionais",    "observado",         "condicionais"
+)
+
+
+simulacoes_cenarios <- lapply(seq_len(nrow(cenarios)), function(i) {
+  simular_modelo_misto(
+    modelo = model2b,
+    dados_base = dados,
+    parametros_sep1 = parametros_sep1,
+    metodo_indice = cenarios$metodo_indice[i],
+    modo_efeitos = cenarios$modo_efeitos[i],
+    limites_sep1 = limites_indice_sep1,
+    limite_prod = limite_inferior_prod,
+    seed = semente_base + i
+  )
+})
+
+
+names(simulacoes_cenarios) <- cenarios$cenario
+
+
+dados_simulados_cenarios <- bind_rows(
+  lapply(seq_along(simulacoes_cenarios), function(i) {
+    simulacoes_cenarios[[i]]$dados %>%
+      mutate(cenario = cenarios$cenario[i], .before = 1)
+  })
+)
+
+
+metricas_cenarios <- bind_rows(
+  lapply(seq_along(simulacoes_cenarios), function(i) {
+    simulacoes_cenarios[[i]]$metricas %>%
+      mutate(
+        cenario = cenarios$cenario[i],
+        metodo_indice = cenarios$metodo_indice[i],
+        modo_efeitos = cenarios$modo_efeitos[i],
+        .before = 1
+      )
+  })
+)
+
+
+comparacao_observado_cenarios <- bind_rows(
+  metricas_observadas,
+  metricas_cenarios
+) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  ) %>%
+  mutate(diferenca = valor - valor_observado)
+
+
+cat("\n============================================================\n")
+cat("COMPARACAO: OBSERVADO E UMA REALIZACAO DE CADA CENARIO\n")
+cat("============================================================\n")
+print(comparacao_observado_cenarios)
+
+
+
+
+# ============================================================================
+# 11. VALIDACAO MONTE CARLO DE TODOS OS CENARIOS
+# ============================================================================
+
+
+# Cada tarefa paralela corresponde a UMA repeticao completa. Os cinco
+# cenarios permanecem juntos e sao executados sequencialmente no mesmo worker.
+validar_repeticao <- function(b) {
+  resultados_cenarios <- lapply(seq_len(nrow(cenarios)), function(i) {
+    sim_b <- simular_modelo_misto(
+      modelo = model2b,
+      dados_base = dados,
+      parametros_sep1 = parametros_sep1,
+      metodo_indice = cenarios$metodo_indice[i],
+      modo_efeitos = cenarios$modo_efeitos[i],
+      limites_sep1 = limites_indice_sep1,
+      limite_prod = limite_inferior_prod,
+      # Mantem exatamente o esquema de sementes do script original.
+      seed = semente_base + 100000L * i + b
+    )
+
+    sim_b$metricas %>%
+      mutate(
+        repeticao = b,
+        cenario = cenarios$cenario[i],
+        metodo_indice = cenarios$metodo_indice[i],
+        modo_efeitos = cenarios$modo_efeitos[i],
+        .before = 1
+      )
+  })
+
+  bind_rows(resultados_cenarios)
+}
+
+cat("\n============================================================\n")
+cat("VALIDACAO MONTE CARLO PARALELA\n")
+cat("============================================================\n")
+cat("Plano: future::multisession\n")
+cat("Workers:", n_workers, "\n")
+cat("Repeticoes:", B_validacao, "\n")
+cat("Cenarios por repeticao:", nrow(cenarios), "\n")
+cat("Semente-base:", semente_base, "\n")
+
+# A clausula finally garante o encerramento dos workers mesmo se ocorrer erro
+# durante a validacao. future.seed fornece fluxos L'Ecuyer-CMRG reproduziveis;
+# as sementes explicitas por cenario acima preservam os resultados originais.
+future::plan(future::multisession, workers = n_workers)
+cat("Workers ativos:", future::nbrOfWorkers(), "\n\n")
+
+validacao_lista <- tryCatch(
+  progressr::with_progress({
+    progresso <- progressr::progressor(steps = B_validacao)
+
+    future.apply::future_lapply(
+      X = seq_len(B_validacao),
+      FUN = function(b) {
+        resultado_b <- validar_repeticao(b)
+        progresso(sprintf("Repeticao %d/%d", b, B_validacao))
+        resultado_b
+      },
+      future.seed = semente_base,
+      future.chunk.size = 1L,
+      future.packages = c("dplyr", "tibble", "lme4", "gamlss.dist")
+    )
+  }),
+  finally = {
+    future::plan(future::sequential)
+  }
+)
+
+validacao_monte_carlo <- bind_rows(validacao_lista)
+
+
+intervalos_validacao <- validacao_monte_carlo %>%
+  group_by(cenario, metodo_indice, modo_efeitos, metrica) %>%
+  summarise(
+    media_simulada = mean(valor, na.rm = TRUE),
+    mediana_simulada = median(valor, na.rm = TRUE),
+    limite_2_5 = quantil_seguro(valor, 0.025),
+    limite_97_5 = quantil_seguro(valor, 0.975),
+    .groups = "drop"
+  ) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  ) %>%
+  mutate(
+    observado_no_intervalo_95 =
+      valor_observado >= limite_2_5 & valor_observado <= limite_97_5,
+    vies_mediano = mediana_simulada - valor_observado
+  )
+
+
+cat("\n============================================================\n")
+cat("INTERVALOS MONTE CARLO DE 95%\n")
+cat("============================================================\n")
+print(intervalos_validacao)
+
+
+
+
+# ============================================================================
+# 12. CORRELACOES POR ENSAIO EM UMA REALIZACAO
+# ============================================================================
+
+
+correlacoes_por_ensaio_observadas <- dados %>%
+  group_by(ensaio_id) %>%
+  summarise(
+    n = n(),
+    cor_pearson = cor_segura(indice_intensidade, prod, "pearson"),
+    cor_spearman = cor_segura(indice_intensidade, prod, "spearman"),
+    .groups = "drop"
+  ) %>%
+  mutate(cenario = "observado", .before = 1)
+
+
+correlacoes_por_ensaio_simuladas <- dados_simulados_cenarios %>%
+  group_by(cenario, ensaio_id) %>%
+  summarise(
+    n = n(),
+    cor_pearson = cor_segura(indice_intensidade, prod, "pearson"),
+    cor_spearman = cor_segura(indice_intensidade, prod, "spearman"),
+    .groups = "drop"
+  )
+
+
+correlacoes_por_ensaio <- bind_rows(
+  correlacoes_por_ensaio_observadas,
+  correlacoes_por_ensaio_simuladas
+)
+
+
+
+
+# ============================================================================
+# 13. GRAFICOS
+# ============================================================================
+
+
+# Densidade do indice.
+dados_indice_grafico <- bind_rows(
+  dados %>% transmute(cenario = "observado", indice_intensidade),
+  dados_simulados_cenarios %>% select(cenario, indice_intensidade)
+)
+
+
+g_densidade_indice <- ggplot(
+  dados_indice_grafico,
+  aes(x = indice_intensidade, color = cenario, fill = cenario)
+) +
+  geom_density(alpha = 0.10, linewidth = 0.8) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "Indice observado e simulado por cenario",
+    x = "Indice de intensidade",
+    y = "Densidade",
+    color = "Cenario",
+    fill = "Cenario"
+  )
+
+
+# Densidade da produtividade.
+dados_prod_grafico <- bind_rows(
+  dados %>% transmute(cenario = "observado", prod),
+  dados_simulados_cenarios %>% select(cenario, prod)
+)
+
+
+g_densidade_prod <- ggplot(
+  dados_prod_grafico,
+  aes(x = prod, color = cenario, fill = cenario)
+) +
+  geom_density(alpha = 0.10, linewidth = 0.8) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "Produtividade observada e simulada por cenario",
+    x = "Produtividade",
+    y = "Densidade",
+    color = "Cenario",
+    fill = "Cenario"
+  )
+
+
+# Relacao indice-produtividade em cada cenario.
+g_relacao_cenarios <- ggplot(
+  dados_simulados_cenarios,
+  aes(x = indice_intensidade, y = prod)
+) +
+  geom_point(alpha = 0.18, size = 0.7) +
+  geom_smooth(method = "lm", se = FALSE, color = "#D55E00", linewidth = 0.8) +
+  facet_wrap(~ cenario, scales = "free") +
+  theme_bw() +
+  labs(
+    title = "Relacao simulada entre indice e produtividade",
+    x = "Indice de intensidade",
+    y = "Produtividade"
+  )
+
+
+# Distribuicao Monte Carlo das correlacoes globais e dentro de ensaio.
+dados_cor_mc <- validacao_monte_carlo %>%
+  filter(
+    metrica %in% c(
+      "cor_pearson_global",
+      "cor_spearman_global",
+      "cor_pearson_dentro_ensaio"
+    )
+  ) %>%
+  left_join(
+    metricas_observadas %>% select(metrica, valor_observado = valor),
+    by = "metrica"
+  )
+
+
+g_correlacoes_mc <- ggplot(dados_cor_mc, aes(x = valor)) +
+  geom_histogram(bins = 35, fill = "#56B4E9", color = "white") +
+  geom_vline(
+    aes(xintercept = valor_observado),
+    color = "#D55E00",
+    linewidth = 0.9,
+    linetype = 2
+  ) +
+  facet_grid(metrica ~ cenario, scales = "free") +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    title = "Validacao Monte Carlo das correlacoes",
+    subtitle = "Linha tracejada: valor observado",
+    x = "Correlacao simulada",
+    y = "Frequencia"
+  )
+
+
+# Diagnostico simples do modelo final.
+diagnostico_modelo <- tibble(
+  ajustado = fitted(model2b),
+  residuo = resid(model2b),
+  residuo_padronizado = resid(model2b) / sigma(model2b)
+)
+
+
+g_residuos <- ggplot(diagnostico_modelo, aes(x = ajustado, y = residuo_padronizado)) +
+  geom_point(alpha = 0.35) +
+  geom_hline(yintercept = 0, linetype = 2, color = "#D55E00") +
+  geom_smooth(se = FALSE, method = "loess", color = "#0072B2") +
+  theme_bw() +
+  labs(
+    title = "Residuos padronizados versus valores ajustados",
+    x = "Valor ajustado",
+    y = "Residuo padronizado"
+  )
+
+
+
+
+# ============================================================================
+# 14. SALVAR RESULTADOS
+# ============================================================================
+
+
+write.csv(
+  estrutura_ensaios,
+  file.path(dir_saida, "estrutura_ensaios.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  comparacao_distribuicoes,
+  file.path(dir_saida, "comparacao_distribuicoes.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  parametros_sep1,
+  file.path(dir_saida, "parametros_sep1.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  comparacao_modelos,
+  file.path(dir_saida, "comparacao_modelos_mistos.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  efeitos_fixos,
+  file.path(dir_saida, "efeitos_fixos_model2b.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  coeficientes_ensaios,
+  file.path(dir_saida, "coeficientes_por_ensaio.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  parametros_modelo,
+  file.path(dir_saida, "parametros_modelo.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  dados_simulados_cenarios,
+  file.path(dir_saida, "dados_simulados_cenarios.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  comparacao_observado_cenarios,
+  file.path(dir_saida, "comparacao_observado_cenarios.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  validacao_monte_carlo,
+  file.path(dir_saida, "validacao_monte_carlo.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  intervalos_validacao,
+  file.path(dir_saida, "intervalos_validacao.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  correlacoes_por_ensaio,
+  file.path(dir_saida, "correlacoes_por_ensaio.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  as.data.frame(lrt_model1_model2b) %>% rownames_to_column("modelo"),
+  file.path(dir_saida, "lrt_model1_model2b.csv"),
+  row.names = FALSE
+)
+
+
+write.csv(
+  as.data.frame(lrt_model2b_model2) %>% rownames_to_column("modelo"),
+  file.path(dir_saida, "lrt_model2b_model2.csv"),
+  row.names = FALSE
+)
+
+
+saveRDS(model2b, file.path(dir_saida, "model2b_final.rds"))
+saveRDS(fit_sep1, file.path(dir_saida, "ajuste_sep1.rds"))
+
+
+capture.output(
+  sessionInfo(),
+  file = file.path(dir_saida, "sessionInfo.txt")
+)
+
+
+capture.output(
+  summary(model2b),
+  file = file.path(dir_saida, "resumo_model2b.txt")
+)
+
+
+ggsave(
+  file.path(dir_saida, "ajuste_sep1.png"),
+  g_ajuste_sep1,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+
+ggsave(
+  file.path(dir_saida, "densidade_indice_cenarios.png"),
+  g_densidade_indice,
+  width = 11,
+  height = 7,
+  dpi = 300
+)
+
+
+ggsave(
+  file.path(dir_saida, "densidade_prod_cenarios.png"),
+  g_densidade_prod,
+  width = 11,
+  height = 7,
+  dpi = 300
+)
+
+
+ggsave(
+  file.path(dir_saida, "relacao_indice_prod_cenarios.png"),
+  g_relacao_cenarios,
+  width = 13,
+  height = 9,
+  dpi = 300
+)
+
+
+ggsave(
+  file.path(dir_saida, "validacao_correlacoes_monte_carlo.png"),
+  g_correlacoes_mc,
+  width = 18,
+  height = 10,
+  dpi = 300
+)
+
+
+ggsave(
+  file.path(dir_saida, "diagnostico_residuos_model2b.png"),
+  g_residuos,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+
+
+
+# ============================================================================
+# 15. RESUMO FINAL NO CONSOLE
+# ============================================================================
+
+
+# Garantia adicional de encerramento: ao terminar, nenhum worker multisession
+# permanece ativo, mesmo que o plano ja tenha sido restaurado apos a validacao.
+future::plan(future::sequential)
+
+cat("\n============================================================\n")
+cat("ANALISE CONCLUIDA\n")
+cat("============================================================\n")
+cat("Distribuicao parametrica do indice: SEP1\n")
+cat("Alternativas empiricas: global e dentro de ensaio_id\n")
+cat("Modelo de produtividade: model2b\n")
+cat("Cenarios avaliados:", nrow(cenarios), "\n")
+cat("Repeticoes Monte Carlo por cenario:", B_validacao, "\n")
+cat("Resultados salvos em:", normalizePath(dir_saida), "\n\n")
+
+
+cat("Leitura recomendada dos cenarios:\n")
+cat("1. 'SEP1 + novos efeitos': simulacao generativa parametrica.\n")
+cat("2. 'Empirico global + novos efeitos': preserva apenas a marginal do indice.\n")
+cat("3. 'Empirico por ensaio + novos efeitos': preserva a distribuicao do indice por ensaio, mas sorteia novos efeitos.\n")
+cat("4. 'Empirico por ensaio + condicionais': validacao dos ensaios observados com reamostragem do indice.\n")
+cat("5. 'Indice observado + condicionais': benchmark que simula somente o erro residual.\n")
+
+
+```
+
+```{r}
+library(influence.ME)
+
+infl <- influence(
+  model2b,
+  group = "ensaio_id"
+)
+
+plot(infl, whEich = "cook")
+cooks.distance(infl)
+```
+
+```{r}
+dados_diagnostico <- dados %>%
+  mutate(
+    ajustado = fitted(model2b),
+    residuo = resid(model2b),
+    residuo_padronizado = resid(model2b) / sigma(model2b)
+  ) %>%
+  arrange(desc(abs(residuo_padronizado)))
+
+head(dados_diagnostico, 20)
+
+writexl::write_xlsx(dados_diagnostico, "dados_diagnostico.xlsx")
+```
+
+
+## INDICE DE INTENSIDADE
+```{r}
+# ============================================================================
+# SIMULACAO DO INDICE DE INTENSIDADE
+# Reamostragem empirica estratificada por ensaio_id
+# ============================================================================
+
+library(dplyr)
+library(ggplot2)
+
+set.seed(123)
+
+# Numero de valores que deseja simular
+n_sim <- 10000L
+
+
+# ============================================================================
+# 1. PREPARAR DADOS
+# ============================================================================
+
+dados <- ts %>%
+  transmute(
+    ensaio_id = as.factor(ensaio_id),
+    indice_intensidade = as.numeric(indice_intensidade)
+  ) %>%
+  filter(
+    !is.na(ensaio_id),
+    is.finite(indice_intensidade)
+  ) %>%
+  droplevels()
+
+
+# ============================================================================
+# 2. REAMOSTRAGEM EMPIRICA ESTRATIFICADA
+# ============================================================================
+
+# Primeiro sorteamos o ensaio.
+# Cada ensaio tem a mesma probabilidade de ser selecionado.
+
+ensaios <- levels(dados$ensaio_id)
+
+ensaio_simulado <- sample(
+  ensaios,
+  size = n_sim,
+  replace = TRUE
+)
+
+
+# Para cada ensaio sorteado, sorteamos UM valor de indice
+# pertencente aquele mesmo ensaio.
+
+indice_simulado <- vapply(
+  ensaio_simulado,
+  FUN = function(e) {
+
+    valores_ensaio <- dados$indice_intensidade[
+      dados$ensaio_id == e
+    ]
+
+    sample(
+      valores_ensaio,
+      size = 1L,
+      replace = TRUE
+    )
+  },
+  FUN.VALUE = numeric(1)
+)
+
+
+# ============================================================================
+# 3. BANCO FINAL SIMULADO
+# ============================================================================
+
+simulacao <- data.frame(
+  simulacao_id = seq_len(n_sim),
+  ensaio_origem = ensaio_simulado,
+  indice_intensidade = indice_simulado
+)
+
+
+# ============================================================================
+# 4. RESUMO
+# ============================================================================
+
+cat("\nOBSERVADO\n")
+print(summary(dados$indice_intensidade))
+
+cat("\nSIMULADO\n")
+print(summary(simulacao$indice_intensidade))
+
+cat("\nDESVIO-PADRAO\n")
+cat(
+  "Observado:",
+  sd(dados$indice_intensidade),
+  "\n"
+)
+
+cat(
+  "Simulado:",
+  sd(simulacao$indice_intensidade),
+  "\n"
+)
+
+
+# ============================================================================
+# 5. QUANTIS
+# ============================================================================
+
+probs <- c(
+  0.01,
+  0.05,
+  0.10,
+  0.25,
+  0.50,
+  0.75,
+  0.90,
+  0.95,
+  0.99
+)
+
+comparacao_quantis <- data.frame(
+  probabilidade = probs,
+
+  observado = as.numeric(
+    quantile(
+      dados$indice_intensidade,
+      probs
+    )
+  ),
+
+  simulado = as.numeric(
+    quantile(
+      simulacao$indice_intensidade,
+      probs
+    )
+  )
+)
+
+print(comparacao_quantis)
+
+
+# ============================================================================
+# 6. GRAFICO OBSERVADO VS SIMULADO
+# ============================================================================
+
+dados_grafico <- bind_rows(
+
+  dados %>%
+    transmute(
+      indice_intensidade,
+      origem = "Observado"
+    ),
+
+  simulacao %>%
+    transmute(
+      indice_intensidade,
+      origem = "Simulado"
+    )
+)
+
+grafico <- ggplot(
+  dados_grafico,
+  aes(
+    x = indice_intensidade,
+    color = origem,
+    fill = origem
+  )
+) +
+  geom_density(
+    alpha = 0.20,
+    linewidth = 1
+  ) +
+  theme_bw() +
+  labs(
+    x = "Indice de intensidade",
+    y = "Densidade",
+    color = NULL,
+    fill = NULL
+  )
+
+print(grafico)
+
+
+# ============================================================================
+# 7. SALVAR RESULTADOS
+# ============================================================================
+
+write.csv(
+  simulacao,
+  "indice_intensidade_simulado.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  comparacao_quantis,
+  "comparacao_quantis_indice.csv",
+  row.names = FALSE
+)
+
+ggsave(
+  "indice_observado_vs_simulado.png",
+  grafico,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+```
+
+## INTERCEPT E SLOPES
+```{r}
+# ============================================================================
+# SIMULACAO BIVARIADA TRUNCADA DE INTERCEPTOS E SLOPES
+#
+# Modelo:
+# prod = Intercept + Slope * indice_intensidade
+#
+# Estrutura:
+# - intercepto e slope aleatorios correlacionados por ensaio_id;
+# - indice centralizado apenas durante o ajuste;
+# - interceptos convertidos novamente para a escala original;
+# - restricao biologica: Slope <= 0;
+# - restricao opcional: Intercept >= 0.
+#
+# Arquivo principal:
+# interceptos_slopes_simulados_truncados.csv
+# ============================================================================
+
+
+# ============================================================================
+# 0. PACOTES
+# ============================================================================
+
+pacotes <- c(
+  "dplyr",
+  "tibble",
+  "ggplot2",
+  "lme4",
+  "lmerTest",
+  "MASS"
+)
+
+pacotes_ausentes <- pacotes[
+  !pacotes %in% rownames(installed.packages())
+]
+
+if (length(pacotes_ausentes) > 0L) {
+  install.packages(
+    pacotes_ausentes,
+    dependencies = TRUE
+  )
+}
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tibble)
+  library(ggplot2)
+  library(lme4)
+  library(lmerTest)
+  library(MASS)
+})
+
+
+# ============================================================================
+# 1. CONFIGURACOES
+# ============================================================================
+
+semente <- 123L
+
+# Numero final de pares aceitos
+n_sim <- 10000L
+
+# Restricoes da simulacao
+slope_maximo <- 0
+
+# Use 0 para eliminar interceptos negativos.
+# Use -Inf se nao quiser restringir o intercepto.
+intercepto_minimo <- 0
+
+# Tamanho inicial dos lotes de candidatos
+tamanho_lote <- 50000L
+
+# Limite de seguranca da amostragem por rejeicao
+max_iteracoes <- 1000L
+
+# Se ts contiver varias cultivares, informe o nome exato:
+# cultivar_alvo <- "NOME DA CULTIVAR"
+#
+# Caso o banco ja corresponda ao conjunto desejado:
+cultivar_alvo <- NULL
+
+dir_saida <- "simulacao_bivariada_intercept_slope_truncada"
+
+dir.create(
+  dir_saida,
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+set.seed(semente)
+
+
+# ============================================================================
+# 2. PREPARACAO DOS DADOS
+# ============================================================================
+
+if (!exists("ts", envir = .GlobalEnv, inherits = FALSE)) {
+  stop("O objeto 'ts' nao foi encontrado no ambiente global.")
+}
+
+dados <- get(
+  "ts",
+  envir = .GlobalEnv,
+  inherits = FALSE
+)
+
+if (!is.data.frame(dados)) {
+  stop("O objeto 'ts' deve ser um data.frame ou tibble.")
+}
+
+colunas_necessarias <- c(
+  "prod",
+  "indice_intensidade",
+  "ensaio_id"
+)
+
+colunas_ausentes <- setdiff(
+  colunas_necessarias,
+  names(dados)
+)
+
+if (length(colunas_ausentes) > 0L) {
+  stop(
+    "Colunas ausentes: ",
+    paste(colunas_ausentes, collapse = ", ")
+  )
+}
+
+if (!is.null(cultivar_alvo)) {
+
+  if (!"cultivar" %in% names(dados)) {
+    stop(
+      paste(
+        "cultivar_alvo foi informado,",
+        "mas a coluna cultivar nao existe."
+      )
+    )
+  }
+
+  dados <- dados |>
+    dplyr::filter(
+      cultivar == cultivar_alvo
+    )
+}
+
+dados <- dados |>
+  dplyr::transmute(
+    prod = as.numeric(prod),
+    indice_intensidade = as.numeric(indice_intensidade),
+    ensaio_id = factor(ensaio_id)
+  ) |>
+  dplyr::filter(
+    is.finite(prod),
+    is.finite(indice_intensidade),
+    !is.na(ensaio_id)
+  ) |>
+  droplevels()
+
+if (nrow(dados) == 0L) {
+  stop("Nenhuma observacao valida foi encontrada.")
+}
+
+if (nlevels(dados$ensaio_id) < 5L) {
+  warning(
+    paste(
+      "Existem menos de cinco ensaios.",
+      "A estimacao da distribuicao bivariada pode ser instavel."
+    )
+  )
+}
+
+cat("\n============================================================\n")
+cat("RESUMO DO BANCO\n")
+cat("============================================================\n")
+
+cat("Observacoes:", nrow(dados), "\n")
+cat("Ensaios:", nlevels(dados$ensaio_id), "\n")
+
+cat("\nIndice de intensidade:\n")
+print(summary(dados$indice_intensidade))
+
+cat("\nProdutividade:\n")
+print(summary(dados$prod))
+
+
+# ============================================================================
+# 3. CENTRALIZACAO DO INDICE
+# ============================================================================
+
+# A centralizacao e utilizada somente para ajustar o modelo.
+# Ao final, os interceptos sao retornados para a escala original.
+
+centro_indice <- mean(
+  dados$indice_intensidade,
+  na.rm = TRUE
+)
+
+dados <- dados |>
+  dplyr::mutate(
+    indice_c = indice_intensidade - centro_indice
+  )
+
+cat("\n============================================================\n")
+cat("CENTRALIZACAO\n")
+cat("============================================================\n")
+
+cat(
+  "Centro utilizado:",
+  centro_indice,
+  "\n"
+)
+
+cat(
+  "Media do indice centralizado:",
+  mean(dados$indice_c),
+  "\n"
+)
+
+
+# ============================================================================
+# 4. AJUSTAR MODELO MISTO CORRELACIONADO
+# ============================================================================
+
+controle_lmer <- lme4::lmerControl(
+  optimizer = "bobyqa",
+  optCtrl = list(
+    maxfun = 200000
+  )
+)
+
+modelo_bivariado <- lme4::lmer(
+  prod ~ indice_c +
+    (1 + indice_c | ensaio_id),
+  data = dados,
+  REML = TRUE,
+  control = controle_lmer
+)
+
+cat("\n============================================================\n")
+cat("MODELO MISTO BIVARIADO\n")
+cat("============================================================\n")
+
+print(summary(modelo_bivariado))
+
+cat("\nComponentes de variancia e covariancia:\n")
+
+print(
+  lme4::VarCorr(modelo_bivariado)
+)
+
+singular <- lme4::isSingular(
+  modelo_bivariado,
+  tol = 1e-4
+)
+
+cat(
+  "\nModelo singular:",
+  singular,
+  "\n"
+)
+
+if (singular) {
+  warning(
+    paste(
+      "O modelo correlacionado apresentou ajuste singular.",
+      "A correlacao intercepto-slope pode nao estar",
+      "adequadamente identificada."
+    )
+  )
+}
+
+
+# ============================================================================
+# 5. EXTRAIR PARAMETROS DO MODELO
+# ============================================================================
+
+efeitos_fixos <- lme4::fixef(
+  modelo_bivariado
+)
+
+beta_0_c <- unname(
+  efeitos_fixos[["(Intercept)"]]
+)
+
+beta_1 <- unname(
+  efeitos_fixos[["indice_c"]]
+)
+
+Sigma_random <- as.matrix(
+  lme4::VarCorr(modelo_bivariado)$ensaio_id
+)
+
+if (!all(dim(Sigma_random) == c(2L, 2L))) {
+  stop(
+    "Nao foi possivel obter a matriz 2 x 2 de covariancia."
+  )
+}
+
+if (any(!is.finite(Sigma_random))) {
+  stop(
+    "A matriz de covariancia contem valores nao finitos."
+  )
+}
+
+autovalores <- eigen(
+  Sigma_random,
+  symmetric = TRUE,
+  only.values = TRUE
+)$values
+
+if (any(autovalores < -1e-8)) {
+  stop(
+    "A matriz de covariancia nao e positiva semidefinida."
+  )
+}
+
+cor_random <- stats::cov2cor(
+  Sigma_random
+)[1, 2]
+
+sd_intercepto <- sqrt(
+  Sigma_random[1, 1]
+)
+
+sd_slope <- sqrt(
+  Sigma_random[2, 2]
+)
+
+cov_intercepto_slope <- Sigma_random[1, 2]
+
+cat("\n============================================================\n")
+cat("PARAMETROS DA DISTRIBUICAO BIVARIADA\n")
+cat("============================================================\n")
+
+cat(
+  "Intercepto fixo centralizado:",
+  beta_0_c,
+  "\n"
+)
+
+cat(
+  "Slope fixo:",
+  beta_1,
+  "\n"
+)
+
+cat(
+  "SD do intercepto aleatorio:",
+  sd_intercepto,
+  "\n"
+)
+
+cat(
+  "SD do slope aleatorio:",
+  sd_slope,
+  "\n"
+)
+
+cat(
+  "Covariancia intercepto-slope:",
+  cov_intercepto_slope,
+  "\n"
+)
+
+cat(
+  "Correlacao intercepto-slope:",
+  cor_random,
+  "\n"
+)
+
+cat("\nMatriz de variancia-covariancia:\n")
+print(Sigma_random)
+
+
+# ============================================================================
+# 6. SIMULACAO IRRESTRITA PARA DIAGNOSTICO
+# ============================================================================
+
+# Esta simulacao e mantida apenas para quantificar quantos slopes positivos
+# seriam produzidos pelo modelo sem a restricao biologica.
+
+set.seed(semente)
+
+efeitos_irrestritos <- MASS::mvrnorm(
+  n = n_sim,
+  mu = c(
+    b0_random = 0,
+    b1_random = 0
+  ),
+  Sigma = Sigma_random,
+  empirical = FALSE
+)
+
+coeficientes_irrestritos <- data.frame(
+  b0_random = efeitos_irrestritos[, 1],
+  b1_random = efeitos_irrestritos[, 2]
+) |>
+  dplyr::mutate(
+    simulacao_id = dplyr::row_number(),
+
+    Intercept_c =
+      beta_0_c +
+      b0_random,
+
+    Slope =
+      beta_1 +
+      b1_random,
+
+    Intercept =
+      Intercept_c -
+      Slope * centro_indice
+  ) |>
+  dplyr::select(
+    simulacao_id,
+    Intercept,
+    Slope,
+    Intercept_c,
+    b0_random,
+    b1_random
+  )
+
+prop_slope_positivo_irrestrito <- mean(
+  coeficientes_irrestritos$Slope > slope_maximo
+)
+
+prop_intercepto_abaixo_limite_irrestrito <- mean(
+  coeficientes_irrestritos$Intercept <
+    intercepto_minimo
+)
+
+cat("\n============================================================\n")
+cat("SIMULACAO IRRESTRITA: DIAGNOSTICO\n")
+cat("============================================================\n")
+
+cat(
+  "Proporcao de slopes acima de",
+  slope_maximo,
+  ":",
+  prop_slope_positivo_irrestrito,
+  "\n"
+)
+
+cat(
+  "Proporcao de interceptos abaixo de",
+  intercepto_minimo,
+  ":",
+  prop_intercepto_abaixo_limite_irrestrito,
+  "\n"
+)
+
+
+# ============================================================================
+# 7. FUNCAO DE SIMULACAO BIVARIADA TRUNCADA
+# ============================================================================
+
+simular_coeficientes_truncados <- function(
+    n,
+    beta_0_c,
+    beta_1,
+    Sigma_random,
+    centro_indice,
+    slope_maximo = 0,
+    intercepto_minimo = 0,
+    tamanho_lote = 50000L,
+    max_iteracoes = 1000L,
+    seed = NULL
+) {
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  if (n <= 0L) {
+    stop("n deve ser maior que zero.")
+  }
+
+  if (tamanho_lote <= 0L) {
+    stop("tamanho_lote deve ser maior que zero.")
+  }
+
+  if (max_iteracoes <= 0L) {
+    stop("max_iteracoes deve ser maior que zero.")
+  }
+
+  resultados <- vector(
+    mode = "list",
+    length = max_iteracoes
+  )
+
+  n_aceitos <- 0L
+  n_gerados <- 0L
+  iteracao <- 0L
+
+  while (
+    n_aceitos < n &&
+    iteracao < max_iteracoes
+  ) {
+
+    iteracao <- iteracao + 1L
+
+    n_faltantes <- n - n_aceitos
+
+    n_gerar <- max(
+      tamanho_lote,
+      ceiling(n_faltantes * 1.5)
+    )
+
+    efeitos <- MASS::mvrnorm(
+      n = n_gerar,
+      mu = c(
+        b0_random = 0,
+        b1_random = 0
+      ),
+      Sigma = Sigma_random,
+      empirical = FALSE
+    )
+
+    n_gerados <- n_gerados + n_gerar
+
+    candidatos <- data.frame(
+      b0_random = efeitos[, 1],
+      b1_random = efeitos[, 2]
+    ) |>
+      dplyr::mutate(
+        Intercept_c =
+          beta_0_c +
+          b0_random,
+
+        Slope =
+          beta_1 +
+          b1_random,
+
+        # Conversao para a escala original:
+        #
+        # prod = Intercept_c +
+        #        Slope * (indice - centro)
+        #
+        # prod = (Intercept_c - Slope * centro) +
+        #        Slope * indice
+
+        Intercept =
+          Intercept_c -
+          Slope * centro_indice
+      ) |>
+      dplyr::filter(
+        is.finite(Intercept),
+        is.finite(Intercept_c),
+        is.finite(Slope),
+        Slope <= slope_maximo,
+        Intercept >= intercepto_minimo
+      )
+
+    if (nrow(candidatos) > 0L) {
+
+      n_usar <- min(
+        nrow(candidatos),
+        n_faltantes
+      )
+
+      resultados[[iteracao]] <- candidatos |>
+        dplyr::slice_head(
+          n = n_usar
+        )
+
+      n_aceitos <- n_aceitos + n_usar
+    }
+  }
+
+  if (n_aceitos < n) {
+    stop(
+      paste(
+        "Nao foi possivel gerar",
+        n,
+        "pares dentro dos limites.",
+        "Pares aceitos:",
+        n_aceitos,
+        "de",
+        n_gerados,
+        "candidatos.",
+        "Aumente max_iteracoes ou reveja as restricoes."
+      )
+    )
+  }
+
+  resultado_final <- dplyr::bind_rows(
+    resultados[seq_len(iteracao)]
+  ) |>
+    dplyr::slice_head(
+      n = n
+    ) |>
+    dplyr::mutate(
+      simulacao_id = dplyr::row_number()
+    ) |>
+    dplyr::select(
+      simulacao_id,
+      Intercept,
+      Slope,
+      Intercept_c,
+      b0_random,
+      b1_random
+    )
+
+  attr(
+    resultado_final,
+    "n_gerados"
+  ) <- n_gerados
+
+  attr(
+    resultado_final,
+    "n_aceitos"
+  ) <- n
+
+  attr(
+    resultado_final,
+    "taxa_aceitacao"
+  ) <- n / n_gerados
+
+  attr(
+    resultado_final,
+    "iteracoes"
+  ) <- iteracao
+
+  resultado_final
+}
+
+
+# ============================================================================
+# 8. GERAR COEFICIENTES TRUNCADOS
+# ============================================================================
+
+coeficientes_simulados <- simular_coeficientes_truncados(
+  n = n_sim,
+  beta_0_c = beta_0_c,
+  beta_1 = beta_1,
+  Sigma_random = Sigma_random,
+  centro_indice = centro_indice,
+  slope_maximo = slope_maximo,
+  intercepto_minimo = intercepto_minimo,
+  tamanho_lote = tamanho_lote,
+  max_iteracoes = max_iteracoes,
+  seed = semente
+)
+
+n_gerados <- attr(
+  coeficientes_simulados,
+  "n_gerados"
+)
+
+taxa_aceitacao <- attr(
+  coeficientes_simulados,
+  "taxa_aceitacao"
+)
+
+numero_iteracoes <- attr(
+  coeficientes_simulados,
+  "iteracoes"
+)
+
+
+# ============================================================================
+# 9. VERIFICACOES DOS COEFICIENTES TRUNCADOS
+# ============================================================================
+
+cat("\n============================================================\n")
+cat("COEFICIENTES SIMULADOS COM TRUNCAMENTO\n")
+cat("============================================================\n")
+
+print(
+  summary(
+    coeficientes_simulados[
+      c(
+        "Intercept",
+        "Slope",
+        "Intercept_c"
+      )
+    ]
+  )
+)
+
+cat(
+  "\nPares finais:",
+  nrow(coeficientes_simulados),
+  "\n"
+)
+
+cat(
+  "Candidatos gerados:",
+  n_gerados,
+  "\n"
+)
+
+cat(
+  "Iteracoes:",
+  numero_iteracoes,
+  "\n"
+)
+
+cat(
+  "Taxa de aceitacao:",
+  taxa_aceitacao,
+  "\n"
+)
+
+cat(
+  "\nAmplitude dos slopes:",
+  paste(
+    range(coeficientes_simulados$Slope),
+    collapse = " a "
+  ),
+  "\n"
+)
+
+cat(
+  "Amplitude dos interceptos:",
+  paste(
+    range(coeficientes_simulados$Intercept),
+    collapse = " a "
+  ),
+  "\n"
+)
+
+cat(
+  "Slopes positivos:",
+  sum(coeficientes_simulados$Slope > slope_maximo),
+  "\n"
+)
+
+cat(
+  "Interceptos abaixo do limite:",
+  sum(
+    coeficientes_simulados$Intercept <
+      intercepto_minimo
+  ),
+  "\n"
+)
+
+cor_centralizada_truncada <- stats::cor(
+  coeficientes_simulados$Intercept_c,
+  coeficientes_simulados$Slope
+)
+
+cor_original_truncada <- stats::cor(
+  coeficientes_simulados$Intercept,
+  coeficientes_simulados$Slope
+)
+
+cor_centralizada_irrestrita <- stats::cor(
+  coeficientes_irrestritos$Intercept_c,
+  coeficientes_irrestritos$Slope
+)
+
+cor_original_irrestrita <- stats::cor(
+  coeficientes_irrestritos$Intercept,
+  coeficientes_irrestritos$Slope
+)
+
+cat(
+  "\nCorrelacao centralizada irrestrita:",
+  cor_centralizada_irrestrita,
+  "\n"
+)
+
+cat(
+  "Correlacao original irrestrita:",
+  cor_original_irrestrita,
+  "\n"
+)
+
+cat(
+  "Correlacao centralizada truncada:",
+  cor_centralizada_truncada,
+  "\n"
+)
+
+cat(
+  "Correlacao original truncada:",
+  cor_original_truncada,
+  "\n"
+)
+
+
+# ============================================================================
+# 10. COEFICIENTES CONDICIONAIS DOS ENSAIOS OBSERVADOS
+# ============================================================================
+
+coeficientes_observados <- coef(
+  modelo_bivariado
+)$ensaio_id |>
+  as.data.frame() |>
+  tibble::rownames_to_column(
+    var = "ensaio_id"
+  ) |>
+  dplyr::rename(
+    Intercept_c = `(Intercept)`,
+    Slope = indice_c
+  ) |>
+  dplyr::mutate(
+    Intercept =
+      Intercept_c -
+      Slope * centro_indice,
+
+    atende_restricoes =
+      Slope <= slope_maximo &
+      Intercept >= intercepto_minimo
+  )
+
+cat("\n============================================================\n")
+cat("COEFICIENTES DOS ENSAIOS OBSERVADOS\n")
+cat("============================================================\n")
+
+print(
+  head(
+    coeficientes_observados,
+    10
+  )
+)
+
+cat(
+  "\nEnsaios com slope acima do limite:",
+  sum(
+    coeficientes_observados$Slope >
+      slope_maximo
+  ),
+  "\n"
+)
+
+cat(
+  "Ensaios com intercepto abaixo do limite:",
+  sum(
+    coeficientes_observados$Intercept <
+      intercepto_minimo
+  ),
+  "\n"
+)
+
+
+# ============================================================================
+# 11. GRAFICO NA ESCALA CENTRALIZADA
+# ============================================================================
+
+grafico_centralizado <- ggplot2::ggplot(
+  coeficientes_simulados,
+  ggplot2::aes(
+    x = Slope,
+    y = Intercept_c
+  )
+) +
+  ggplot2::geom_point(
+    alpha = 0.12,
+    size = 0.8,
+    color = "#0072B2"
+  ) +
+  ggplot2::geom_point(
+    data = coeficientes_observados,
+    ggplot2::aes(
+      x = Slope,
+      y = Intercept_c,
+      color = atende_restricoes
+    ),
+    inherit.aes = FALSE,
+    size = 2
+  ) +
+  ggplot2::geom_vline(
+    xintercept = slope_maximo,
+    color = "red",
+    linetype = 2,
+    linewidth = 0.8
+  ) +
+  ggplot2::scale_color_manual(
+    values = c(
+      "TRUE" = "#D55E00",
+      "FALSE" = "#CC0000"
+    ),
+    labels = c(
+      "TRUE" = "Atende restricoes",
+      "FALSE" = "Fora das restricoes"
+    )
+  ) +
+  ggplot2::theme_bw() +
+  ggplot2::labs(
+    title = "Interceptos e slopes simulados",
+    subtitle = "Escala centralizada, condicionada a Slope <= 0",
+    x = "Slope",
+    y = "Intercepto no indice medio",
+    color = "Ensaios observados"
+  )
+
+print(grafico_centralizado)
+
+
+# ============================================================================
+# 12. GRAFICO NA ESCALA ORIGINAL
+# ============================================================================
+
+grafico_original <- ggplot2::ggplot(
+  coeficientes_simulados,
+  ggplot2::aes(
+    x = Slope,
+    y = Intercept
+  )
+) +
+  ggplot2::geom_point(
+    alpha = 0.12,
+    size = 0.8,
+    color = "#0072B2"
+  ) +
+  ggplot2::geom_point(
+    data = coeficientes_observados,
+    ggplot2::aes(
+      x = Slope,
+      y = Intercept,
+      color = atende_restricoes
+    ),
+    inherit.aes = FALSE,
+    size = 2
+  ) +
+  ggplot2::geom_vline(
+    xintercept = slope_maximo,
+    color = "red",
+    linetype = 2,
+    linewidth = 0.8
+  ) +
+  ggplot2::geom_hline(
+    yintercept = intercepto_minimo,
+    color = "red",
+    linetype = 3,
+    linewidth = 0.8
+  ) +
+  ggplot2::scale_color_manual(
+    values = c(
+      "TRUE" = "#D55E00",
+      "FALSE" = "#CC0000"
+    ),
+    labels = c(
+      "TRUE" = "Atende restricoes",
+      "FALSE" = "Fora das restricoes"
+    )
+  ) +
+  ggplot2::theme_bw() +
+  ggplot2::labs(
+    title = "Interceptos e slopes simulados",
+    subtitle = "Escala original do indice de intensidade",
+    x = "Slope",
+    y = "Intercepto em indice = 0",
+    color = "Ensaios observados"
+  )
+
+print(grafico_original)
+
+
+# ============================================================================
+# 13. COMPARAR SIMULACAO IRRESTRITA E TRUNCADA
+# ============================================================================
+
+dados_comparacao <- dplyr::bind_rows(
+  coeficientes_irrestritos |>
+    dplyr::transmute(
+      Intercept,
+      Slope,
+      metodo = "Irrestrita"
+    ),
+
+  coeficientes_simulados |>
+    dplyr::transmute(
+      Intercept,
+      Slope,
+      metodo = "Truncada"
+    )
+)
+
+grafico_comparacao <- ggplot2::ggplot(
+  dados_comparacao,
+  ggplot2::aes(
+    x = Slope,
+    y = Intercept,
+    color = metodo
+  )
+) +
+  ggplot2::geom_point(
+    alpha = 0.08,
+    size = 0.7
+  ) +
+  ggplot2::geom_vline(
+    xintercept = slope_maximo,
+    linetype = 2,
+    color = "black"
+  ) +
+  ggplot2::facet_wrap(
+    ~ metodo,
+    scales = "free"
+  ) +
+  ggplot2::theme_bw() +
+  ggplot2::labs(
+    title = "Normal bivariada irrestrita e truncada",
+    x = "Slope",
+    y = "Intercepto",
+    color = NULL
+  )
+
+print(grafico_comparacao)
+
+
+# ============================================================================
+# 14. SALVAR PARÂMETROS E RESULTADOS
+# ============================================================================
+
+parametros_bivariados <- data.frame(
+  centro_indice = centro_indice,
+  beta_0_centralizado = beta_0_c,
+  beta_1 = beta_1,
+  sd_intercepto = sd_intercepto,
+  sd_slope = sd_slope,
+  cov_intercepto_slope = cov_intercepto_slope,
+  cor_intercepto_slope = cor_random,
+  modelo_singular = singular,
+  slope_maximo = slope_maximo,
+  intercepto_minimo = intercepto_minimo,
+  prop_slope_positivo_irrestrito =
+    prop_slope_positivo_irrestrito,
+  prop_intercepto_invalido_irrestrito =
+    prop_intercepto_abaixo_limite_irrestrito,
+  taxa_aceitacao_truncada = taxa_aceitacao,
+  cor_centralizada_irrestrita =
+    cor_centralizada_irrestrita,
+  cor_original_irrestrita =
+    cor_original_irrestrita,
+  cor_centralizada_truncada =
+    cor_centralizada_truncada,
+  cor_original_truncada =
+    cor_original_truncada
+)
+
+write.csv(
+  coeficientes_simulados,
+  file.path(
+    dir_saida,
+    "interceptos_slopes_simulados_truncados.csv"
+  ),
+  row.names = FALSE
+)
+
+write.csv(
+  coeficientes_irrestritos,
+  file.path(
+    dir_saida,
+    "interceptos_slopes_simulados_irrestritos.csv"
+  ),
+  row.names = FALSE
+)
+
+write.csv(
+  coeficientes_observados,
+  file.path(
+    dir_saida,
+    "interceptos_slopes_observados.csv"
+  ),
+  row.names = FALSE
+)
+
+write.csv(
+  parametros_bivariados,
+  file.path(
+    dir_saida,
+    "parametros_bivariados.csv"
+  ),
+  row.names = FALSE
+)
+
+saveRDS(
+  modelo_bivariado,
+  file.path(
+    dir_saida,
+    "modelo_bivariado.rds"
+  )
+)
+
+ggplot2::ggsave(
+  filename = file.path(
+    dir_saida,
+    "intercept_slope_centralizados_truncados.png"
+  ),
+  plot = grafico_centralizado,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  filename = file.path(
+    dir_saida,
+    "intercept_slope_escala_original_truncados.png"
+  ),
+  plot = grafico_original,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  filename = file.path(
+    dir_saida,
+    "comparacao_irrestrita_truncada.png"
+  ),
+  plot = grafico_comparacao,
+  width = 11,
+  height = 6,
+  dpi = 300
+)
+
+
+# ============================================================================
+# 15. USO OPCIONAL COM O INDICE JA SIMULADO
+# ============================================================================
+
+# Esta secao sera executada apenas se existir um objeto chamado
+# simulacao_indice no ambiente.
+#
+# simulacao_indice deve conter:
+# simulacao_indice$indice_intensidade
+
+if (
+  exists(
+    "simulacao_indice",
+    envir = .GlobalEnv,
+    inherits = FALSE
+  )
+) {
+
+  simulacao_indice_local <- get(
+    "simulacao_indice",
+    envir = .GlobalEnv,
+    inherits = FALSE
+  )
+
+  if (
+    !"indice_intensidade" %in%
+      names(simulacao_indice_local)
+  ) {
+
+    warning(
+      paste(
+        "O objeto simulacao_indice existe,",
+        "mas nao contem a coluna indice_intensidade."
+      )
+    )
+
+  } else {
+
+    n_economico <- nrow(
+      simulacao_indice_local
+    )
+
+    set.seed(semente + 1L)
+
+    pos_coef <- sample(
+      seq_len(
+        nrow(coeficientes_simulados)
+      ),
+      size = n_economico,
+      replace = TRUE
+    )
+
+    dados_economicos <- data.frame(
+      simulacao_id = seq_len(n_economico),
+
+      indice_intensidade =
+        simulacao_indice_local$indice_intensidade,
+
+      Intercept =
+        coeficientes_simulados$Intercept[
+          pos_coef
+        ],
+
+      Slope =
+        coeficientes_simulados$Slope[
+          pos_coef
+        ]
+    ) |>
+      dplyr::mutate(
+        prod_predita =
+          Intercept +
+          Slope *
+          indice_intensidade
+      )
+
+    cat("\n============================================================\n")
+    cat("PRODUTIVIDADE PREDITA\n")
+    cat("============================================================\n")
+
+    print(
+      summary(
+        dados_economicos$prod_predita
+      )
+    )
+
+    cat(
+      "\nProporcao de produtividades negativas:",
+      mean(
+        dados_economicos$prod_predita < 0
+      ),
+      "\n"
+    )
+
+    write.csv(
+      dados_economicos,
+      file.path(
+        dir_saida,
+        "indice_intercept_slope_prod_predita.csv"
+      ),
+      row.names = FALSE
+    )
+  }
+}
+
+
+# ============================================================================
+# 16. FINAL
+# ============================================================================
+
+cat("\n============================================================\n")
+cat("SIMULACAO BIVARIADA TRUNCADA FINALIZADA\n")
+cat("============================================================\n")
+
+cat(
+  "Pares simulados:",
+  nrow(coeficientes_simulados),
+  "\n"
+)
+
+cat(
+  "Restricao do slope: Slope <=",
+  slope_maximo,
+  "\n"
+)
+
+cat(
+  "Restricao do intercepto: Intercept >=",
+  intercepto_minimo,
+  "\n"
+)
+
+cat(
+  "Taxa de aceitacao:",
+  taxa_aceitacao,
+  "\n"
+)
+
+cat(
+  "Resultados salvos em:",
+  normalizePath(dir_saida),
+  "\n"
+)
+```
+
+
+```{r}
+quantile(
+  coeficientes_simulados$Slope,
+  probs = c(
+    0,
+    0.001,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.50,
+    0.95,
+    0.975,
+    0.99,
+    0.995,
+    0.999,
+    1
+  )
+)
+```
+
+```{r}
+quantile(
+  coeficientes_simulados$Intercept,
+  probs = c(
+    0,
+    0.001,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.50,
+    0.95,0.975,
+    0.99,
+    0.995,
+    0.999,
+    1
+  )
+)
+```
+```{r}
+cor(
+  coeficientes_simulados$Intercept,
+  coeficientes_simulados$Slope
+)
+```
+```{r}
+cor(
+  coeficientes_simulados$Intercept_c,
+  coeficientes_simulados$Slope
+)
+```
+```{r}
+summary(coeficientes_simulados$Intercept)
+
+summary(coeficientes_simulados$Slope)
+
+cor(
+  coeficientes_simulados$Intercept,
+  coeficientes_simulados$Slope
+)
+
+quantile(
+  coeficientes_simulados$Slope,
+  c(0.01, 0.025, 0.05, 0.50, 0.95, 0.975, 0.99)
+)
+```
+
+## Damage function
+
+```{r}
+model2 <- lmer(prod ~ sev_final + (1 + sev_final | ensaio_id), data = ts)
+
+summary(model2)
+confint(model2)
+
+# Indice
+
+ts|> 
+ ggplot(aes(indice_intensidade, y = prod)) +
+  geom_point(color = "NA")+
+  scale_y_continuous(breaks = c(2000,4000,6000,8000), 
+                     limits = c(2000, 8000))+
+  geom_abline( aes(slope = -260.83, intercept = 5043.49),
+              size = 1.5, fill = "black", color = "black")+
+  geom_abline(aes(intercept = 4721.272466,slope = -366.857517) ,
+              size = .51, linetype = 2)+
+  geom_abline(aes(intercept = 5366.18945883,slope = -158.93370112), size = .51, linetype = 2)+
+   ggthemes::theme_few()+
+  theme(text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 10, face = "bold"),
+        legend.position = "none")+
+  labs(x = "Disease indice", y = "",
+       title = "")
+
+# Disease severity
+
+ts|> 
+ ggplot(aes(sev_final, y = prod)) +
+  geom_point(color = "NA")+
+  scale_y_continuous(breaks = c(2000,4000,6000,8000), 
+                     limits = c(2000, 8000))+
+  geom_abline( aes(slope = -26.20, intercept = 5445.20),
+              size = 1.5, fill = "black", color = "black")+
+  geom_abline(aes(intercept = 5081.251740,slope = -33.735011) ,
+              size = .51, linetype = 2)+
+  geom_abline(aes(intercept = 5809.4378106,slope = -18.8167763), size = .51, linetype = 2)+
+   ggthemes::theme_few()+
+  theme(text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 10, face = "bold"),
+        legend.position = "none")+
+  labs(x = "Disease severity (%)", y = "Cotton yield (kg ha)",
+       title = "")
+```
+
+## Temporal dynamic (epifitter)
+```{r}
+
+```
+
+## Break-even (management)
+
+```{r}
+library(dplyr)
+
+set.seed(456)
+
+n_sim <- 10000L
+
+# ============================================================================
+# 1. SORTEAR OS INDICES
+# ============================================================================
+
+indice_sorteado <- sample(
+  simulacao_indice$indice_intensidade,
+  size = n_sim,
+  replace = TRUE
+)
+
+
+# ============================================================================
+# 2. SORTEAR OS PARES INTERCEPTO-SLOPE
+# ============================================================================
+
+pos_coef <- sample(
+  seq_len(nrow(coeficientes_simulados)),
+  size = n_sim,
+  replace = TRUE
+)
+
+
+# ============================================================================
+# 3. GERAR CUSTO, PRECO E EFICACIA
+# ============================================================================
+
+simulacao_economica <- data.frame(
+  simulacao_id = seq_len(n_sim),
+
+  Intercept =
+    coeficientes_simulados$Intercept[pos_coef],
+
+  Slope =
+    coeficientes_simulados$Slope[pos_coef],
+
+  # Índice sem intervenção
+  sn_res = indice_sorteado,
+
+  # Eficácia proporcional do controle
+  lambda = runif(
+    n_sim,
+    min = 0.40,
+    max = 0.80
+  ),
+
+  # Exemplo de custo entre 60 e 180
+  C = runif(
+    n_sim,
+    min = 60,
+    max = 180
+  ),
+
+  # Substitua pela unidade correta do preço
+  soy_price = 0.40
+)
 ```

@@ -1,0 +1,29 @@
+Linear mixed model fit by REML. t-tests use Satterthwaite's method [
+lmerModLmerTest]
+Formula: prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id)
+   Data: dados
+Control: controle_lmer
+
+REML criterion at convergence: 26360.8
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-7.7645 -0.5276 -0.0306  0.5118  4.2936 
+
+Random effects:
+ Groups      Name               Variance Std.Dev.
+ ensaio_id   (Intercept)        1297465  1139.1  
+ ensaio_id.1 indice_intensidade   74485   272.9  
+ Residual                        168227   410.2  
+Number of obs: 1752, groups:  ensaio_id, 49
+
+Fixed effects:
+                   Estimate Std. Error      df t value Pr(>|t|)    
+(Intercept)         5039.89     163.80   47.73  30.769  < 2e-16 ***
+indice_intensidade  -270.61      52.09   28.52  -5.195 1.55e-05 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+            (Intr)
+indc_ntnsdd 0.026 

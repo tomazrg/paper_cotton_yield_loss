@@ -1,0 +1,121 @@
+"cenario","metodo_indice","modo_efeitos","metrica","media_simulada","mediana_simulada","limite_2_5","limite_97_5","valor_observado","observado_no_intervalo_95","vies_mediano"
+"Empirico global + novos efeitos","empirico_global","novos","cor_pearson_dentro_ensaio",-0.40085903525466,-0.404128315716174,-0.513661606096341,-0.295687689097228,-0.233313476967862,FALSE,-0.170814838748312
+"Empirico global + novos efeitos","empirico_global","novos","cor_pearson_global",-0.162676966788918,-0.162250113607161,-0.233691490485733,-0.0920910755800775,-0.0535549451017361,FALSE,-0.108695168505425
+"Empirico global + novos efeitos","empirico_global","novos","cor_spearman_global",-0.14631680069809,-0.148796377679018,-0.211932745012152,-0.0752201295838895,-0.0429793761114298,FALSE,-0.105817001567588
+"Empirico global + novos efeitos","empirico_global","novos","indice_dp",0.760474032262379,0.761649165576349,0.727282591926746,0.79316414378547,0.762477568037609,TRUE,-0.000828402461260036
+"Empirico global + novos efeitos","empirico_global","novos","indice_max",4.01640384615385,4.101,3.46955,4.101,4.101,TRUE,0
+"Empirico global + novos efeitos","empirico_global","novos","indice_media",0.0207199683877766,0.0186329908675799,-0.00204143835616438,0.0541953767123288,0.0237094748858447,TRUE,-0.00507648401826484
+"Empirico global + novos efeitos","empirico_global","novos","indice_mediana",-0.140269230769231,-0.13725,-0.1783625,-0.0967125,-0.133,TRUE,-0.00425
+"Empirico global + novos efeitos","empirico_global","novos","indice_min",-1.49507692307692,-1.525,-1.525,-1.384,-1.525,TRUE,0
+"Empirico global + novos efeitos","empirico_global","novos","indice_q01",-1.11807826923077,-1.110195,-1.259167,-1.04866275,-1.10739,TRUE,-0.00280499999999995
+"Empirico global + novos efeitos","empirico_global","novos","indice_q05",-0.860423076923077,-0.861625,-0.88496875,-0.835275,-0.857,TRUE,-0.00462499999999988
+"Empirico global + novos efeitos","empirico_global","novos","indice_q50",-0.140269230769231,-0.13725,-0.1783625,-0.0967125,-0.133,TRUE,-0.00425
+"Empirico global + novos efeitos","empirico_global","novos","indice_q95",1.36178942307692,1.355125,1.2707,1.492,1.35625,TRUE,-0.0011249999999996
+"Empirico global + novos efeitos","empirico_global","novos","indice_q99",2.40793807692308,2.43276,2.1299245,2.691,2.45823,TRUE,-0.0254700000000003
+"Empirico global + novos efeitos","empirico_global","novos","prod_dp",1257.35854713977,1256.83926647497,1028.48993281202,1485.58269507381,1223.52758913415,TRUE,33.3116773408224
+"Empirico global + novos efeitos","empirico_global","novos","prod_max",8656.6248495756,8599.02876082213,7717.96264262924,9558.45013834167,8335.5,TRUE,263.528760822133
+"Empirico global + novos efeitos","empirico_global","novos","prod_media",5024.72604989016,5016.63096851793,4647.26909419818,5349.18768461272,5074.41523972603,TRUE,-57.7842712080992
+"Empirico global + novos efeitos","empirico_global","novos","prod_mediana",5029.97450535684,5017.30612196488,4634.43733302388,5399.4763999984,5061,TRUE,-43.6938780351165
+"Empirico global + novos efeitos","empirico_global","novos","prod_min",1016.07225258426,1214.57973059008,-208.318128752282,1858.54550789174,1153.5,TRUE,61.0797305900835
+"Empirico global + novos efeitos","empirico_global","novos","prod_q01",2164.38190131983,2204.04316158095,1229.77254749326,2887.38428131401,2046.915,TRUE,157.128161580949
+"Empirico global + novos efeitos","empirico_global","novos","prod_q05",2949.40133971158,2988.59319284775,2325.70726611418,3488.76940463045,2715.3,TRUE,273.293192847746
+"Empirico global + novos efeitos","empirico_global","novos","prod_q50",5029.97450535684,5017.30612196488,4634.43733302388,5399.4763999984,5061,TRUE,-43.6938780351165
+"Empirico global + novos efeitos","empirico_global","novos","prod_q95",7088.13400582537,7071.36749387067,6628.10914210253,7729.07439304659,7068.225,TRUE,3.14249387067503
+"Empirico global + novos efeitos","empirico_global","novos","prod_q99",7869.31334679779,7859.07399421421,7133.88117823856,8607.89189464785,7546.5,TRUE,312.573994214215
+"Empirico global + novos efeitos","empirico_global","novos","prop_prod_negativa",9.87881981032666e-05,0,0,0.000984589041095891,0,TRUE,0
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","cor_pearson_dentro_ensaio",-0.232209375813363,-0.231292250877697,-0.272640204191327,-0.194111692680242,-0.233313476967862,TRUE,0.00202122609016456
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","cor_pearson_global",-0.0571961585496032,-0.055862210792157,-0.0954654995598679,-0.0257673731659415,-0.0535549451017361,TRUE,-0.00230726569042089
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","cor_spearman_global",-0.044748250260413,-0.0415904718510921,-0.0794812476391874,-0.0264005117998529,-0.0429793761114298,TRUE,0.00138890426033768
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_dp",0.763275708573839,0.762730099421296,0.733980887237657,0.792238751376636,0.762477568037609,TRUE,0.000252531383686638
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_max",4.06198076923077,4.101,3.848,4.101,4.101,TRUE,0
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_media",0.0236013676677204,0.0229674657534247,0.00320764840182648,0.0451242294520548,0.0237094748858447,TRUE,-0.000742009132420091
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_mediana",-0.135634615384615,-0.13275,-0.16835,-0.1113375,-0.133,TRUE,0.00025
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_min",-1.47167307692308,-1.525,-1.525,-1.379,-1.525,TRUE,0
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_q01",-1.11754038461538,-1.108615,-1.27820075,-1.0112235,-1.10739,TRUE,-0.00122500000000003
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_q05",-0.857636538461538,-0.8559,-0.88545,-0.83612375,-0.857,TRUE,0.0011000000000001
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_q50",-0.135634615384615,-0.13275,-0.16835,-0.1113375,-0.133,TRUE,0.00025
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_q95",1.37557692307692,1.35715,1.26880625,1.5096975,1.35625,TRUE,0.000899999999999679
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","indice_q99",2.45263519230769,2.47494,2.1420085,2.65883475,2.45823,TRUE,0.0167099999999998
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_dp",1221.68540289319,1220.5826442176,1200.23278712551,1241.4754408766,1223.52758913415,TRUE,-2.94494491654427
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_max",8153.49311033451,8156.13912588958,7861.95565107907,8482.97241557457,8335.5,TRUE,-179.360874110419
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_media",5072.48800599222,5072.12898486668,5058.60156356245,5085.47276642352,5074.41523972603,TRUE,-2.28625485934754
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_mediana",5108.6266264963,5107.48442380157,5075.0455272487,5140.18082042668,5061,FALSE,46.4844238015658
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_min",1157.76787131415,1141.43906710992,826.003258187881,1495.68095136439,1153.5,TRUE,-12.0609328900809
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_q01",1947.89377074728,1946.45205191197,1815.99132353288,2063.94581266425,2046.915,TRUE,-100.462948088026
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_q05",2687.90550712344,2683.65421724827,2617.71325834803,2780.58935617735,2715.3,TRUE,-31.6457827517279
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_q50",5108.6266264963,5107.48442380157,5075.0455272487,5140.18082042668,5061,FALSE,46.4844238015658
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_q95",7048.39864008275,7042.87962702305,6980.54579196598,7108.96056499991,7068.225,TRUE,-25.345372976949
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prod_q99",7568.73020694193,7559.64572922131,7444.82991894956,7680.94447102422,7546.5,TRUE,13.1457292213126
+"Empirico por ensaio + condicionais","empirico_ensaio","condicionais","prop_prod_negativa",0,0,0,0,0,TRUE,0
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","cor_pearson_dentro_ensaio",-0.314548222871724,-0.31907412976204,-0.399243526949439,-0.203638636275365,-0.233313476967862,TRUE,-0.0857606527941782
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","cor_pearson_global",-0.156871523154314,-0.155081557445345,-0.362997124002768,0.00589077052088874,-0.0535549451017361,TRUE,-0.101526612343609
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","cor_spearman_global",-0.142635719433899,-0.136674977412056,-0.359825175634273,0.0195851910742232,-0.0429793761114298,TRUE,-0.0936956013006266
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_dp",0.76100310284502,0.763224667763094,0.735087988498217,0.786489603077925,0.762477568037609,TRUE,0.000747099725485589
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_max",4.07117307692308,4.101,3.848,4.101,4.101,TRUE,0
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_media",0.023028626624517,0.0230699200913242,-0.00559099600456621,0.0408504423515982,0.0237094748858447,TRUE,-0.000639554794520547
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_mediana",-0.1365,-0.1335,-0.1747125,-0.112,-0.133,TRUE,-5e-04
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_min",-1.46607692307692,-1.525,-1.525,-1.379,-1.525,TRUE,0
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_q01",-1.11972576923077,-1.104695,-1.26605,-1.024047,-1.10739,TRUE,0.00269500000000011
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_q05",-0.857900961538462,-0.8568,-0.879725,-0.83645,-0.857,TRUE,0.000199999999999978
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_q50",-0.1365,-0.1335,-0.1747125,-0.112,-0.133,TRUE,-5e-04
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_q95",1.36755096153846,1.363,1.2736575,1.53235624999999,1.35625,TRUE,0.0067500000000007
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","indice_q99",2.42399923076923,2.45823,2.20424375,2.61719575,2.45823,TRUE,0
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_dp",1235.18308301677,1208.22185131827,1043.29423855317,1510.39477335568,1223.52758913415,TRUE,-15.3057378158753
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_max",8700.97127898013,8696.26035051628,7658.49469759445,9912.80634058185,8335.5,TRUE,360.760350516281
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_media",5038.12692835865,5068.28848791134,4663.35679229666,5382.72750544774,5074.41523972603,TRUE,-6.12675181468694
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_mediana",5012.77524714375,5040.93364817472,4706.28285580308,5342.93640973695,5061,TRUE,-20.0663518252832
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_min",1326.05344950876,1364.69721684327,-294.400612373743,2408.67045328797,1153.5,TRUE,211.197216843275
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_q01",2203.59100260378,2222.1594908589,1235.44456774949,2902.41900634919,2046.915,TRUE,175.244490858898
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_q05",3030.5998894133,2994.36157670258,2570.04968909953,3654.15403086733,2715.3,TRUE,279.061576702581
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_q50",5012.77524714375,5040.93364817472,4706.28285580308,5342.93640973695,5061,TRUE,-20.0663518252832
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_q95",7098.34654828143,7116.79758721796,6471.05266928264,7847.68939161829,7068.225,TRUE,48.5725872179573
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prod_q99",7915.65949055721,7894.83277542755,7044.56494348258,8916.6093222523,7546.5,TRUE,348.332775427549
+"Empirico por ensaio + novos efeitos","empirico_ensaio","novos","prop_prod_negativa",7.68352651914296e-05,0,0,0.000413812785388129,0,TRUE,0
+"Indice observado + condicionais","observado","condicionais","cor_pearson_dentro_ensaio",-0.231838805990851,-0.232788985909383,-0.278088008726689,-0.187283041030774,-0.233313476967862,TRUE,0.000524491058479098
+"Indice observado + condicionais","observado","condicionais","cor_pearson_global",-0.0528912916452354,-0.0528258339303594,-0.066562298081709,-0.0362773428000868,-0.0535549451017361,TRUE,0.000729111171376647
+"Indice observado + condicionais","observado","condicionais","cor_spearman_global",-0.0419569937240751,-0.0425395915219033,-0.0592914045251479,-0.025157843466332,-0.0429793761114298,TRUE,0.000439784589526496
+"Indice observado + condicionais","observado","condicionais","indice_dp",0.762477568037609,0.762477568037609,0.762477568037609,0.762477568037609,0.762477568037609,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_max",4.101,4.101,4.101,4.101,4.101,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_media",0.0237094748858447,0.0237094748858447,0.0237094748858447,0.0237094748858447,0.0237094748858447,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_mediana",-0.133,-0.133,-0.133,-0.133,-0.133,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_min",-1.525,-1.525,-1.525,-1.525,-1.525,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_q01",-1.10739,-1.10739,-1.10739,-1.10739,-1.10739,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_q05",-0.857,-0.857,-0.857,-0.857,-0.857,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_q50",-0.133,-0.133,-0.133,-0.133,-0.133,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_q95",1.35625,1.35625,1.35625,1.35625,1.35625,TRUE,0
+"Indice observado + condicionais","observado","condicionais","indice_q99",2.45823,2.45823,2.45823,2.45823,2.45823,TRUE,0
+"Indice observado + condicionais","observado","condicionais","prod_dp",1219.39162270562,1221.50378007383,1200.50934206413,1234.67139539619,1223.52758913415,TRUE,-2.0238090603159
+"Indice observado + condicionais","observado","condicionais","prod_max",8172.0965219594,8130.57290439231,7890.66271039775,8539.5888678846,8335.5,TRUE,-204.927095607691
+"Indice observado + condicionais","observado","condicionais","prod_media",5072.53446420699,5071.92338583149,5055.54104616282,5091.33130758069,5074.41523972603,TRUE,-2.49185389453578
+"Indice observado + condicionais","observado","condicionais","prod_mediana",5106.69490419728,5107.01840084308,5068.30031098451,5136.60753802299,5061,FALSE,46.0184008430779
+"Indice observado + condicionais","observado","condicionais","prod_min",1164.9453974917,1205.22747950578,715.576425505104,1476.57307246765,1153.5,TRUE,51.7274795057783
+"Indice observado + condicionais","observado","condicionais","prod_q01",1963.64603630639,1952.11336187028,1851.24182684093,2092.54304858454,2046.915,TRUE,-94.8016381297221
+"Indice observado + condicionais","observado","condicionais","prod_q05",2702.76851075746,2696.38686884369,2633.97509768051,2772.11777988355,2715.3,TRUE,-18.9131311563069
+"Indice observado + condicionais","observado","condicionais","prod_q50",5106.69490419728,5107.01840084308,5068.30031098451,5136.60753802299,5061,FALSE,46.0184008430779
+"Indice observado + condicionais","observado","condicionais","prod_q95",7055.68324824783,7054.92945030942,6988.76464041138,7116.49917335652,7068.225,TRUE,-13.2955496905761
+"Indice observado + condicionais","observado","condicionais","prod_q99",7580.53453537518,7573.92533216983,7503.47433176412,7660.74483606001,7546.5,TRUE,27.4253321698261
+"Indice observado + condicionais","observado","condicionais","prop_prod_negativa",0,0,0,0,0,TRUE,0
+"SEP1 + novos efeitos","sep1_global","novos","cor_pearson_dentro_ensaio",-0.398221137625526,-0.408909024999625,-0.485298359998772,-0.278759921940504,-0.233313476967862,FALSE,-0.175595548031763
+"SEP1 + novos efeitos","sep1_global","novos","cor_pearson_global",-0.164405176770929,-0.165490923654101,-0.236800380394212,-0.102339653394123,-0.0535549451017361,FALSE,-0.111935978552365
+"SEP1 + novos efeitos","sep1_global","novos","cor_spearman_global",-0.155424165768203,-0.153781191537237,-0.227971735107855,-0.0816764016064731,-0.0429793761114298,FALSE,-0.110801815425807
+"SEP1 + novos efeitos","sep1_global","novos","indice_dp",0.754566278564922,0.753899200357018,0.73104474526894,0.78085369304254,0.762477568037609,TRUE,-0.00857836768059106
+"SEP1 + novos efeitos","sep1_global","novos","indice_max",3.64885989696479,3.60806148238064,2.8768549333151,4.58965003130426,4.101,TRUE,-0.492938517619356
+"SEP1 + novos efeitos","sep1_global","novos","indice_media",0.0278188113457765,0.0281525288913201,-0.000475161842841953,0.0592558167428732,0.0237094748858447,TRUE,0.00444305400547538
+"SEP1 + novos efeitos","sep1_global","novos","indice_mediana",-0.128721426219304,-0.130779369371189,-0.172904273081913,-0.0743558976429959,-0.133,TRUE,0.00222063062881067
+"SEP1 + novos efeitos","sep1_global","novos","indice_min",-1.36920879364456,-1.35994608797826,-1.58031971379139,-1.19677020621756,-1.525,TRUE,0.165053912021735
+"SEP1 + novos efeitos","sep1_global","novos","indice_q01",-1.09139022771712,-1.0929908516453,-1.13888529116455,-1.03860080904699,-1.10739,TRUE,0.0143991483546972
+"SEP1 + novos efeitos","sep1_global","novos","indice_q05",-0.901312424349496,-0.898286308233609,-0.938782268491958,-0.875604661388244,-0.857,FALSE,-0.0412863082336095
+"SEP1 + novos efeitos","sep1_global","novos","indice_q50",-0.128721426219304,-0.130779369371189,-0.172904273081913,-0.0743558976429959,-0.133,TRUE,0.00222063062881067
+"SEP1 + novos efeitos","sep1_global","novos","indice_q95",1.48272533818121,1.48451030544132,1.36393900729337,1.6030819670419,1.35625,FALSE,0.128260305441325
+"SEP1 + novos efeitos","sep1_global","novos","indice_q99",2.30825519691173,2.30003174951418,2.09660758360105,2.55240511241815,2.45823,TRUE,-0.158198250485818
+"SEP1 + novos efeitos","sep1_global","novos","prod_dp",1216.58948984504,1194.93870030501,1057.44467850448,1404.7093726154,1223.52758913415,TRUE,-28.5888888291336
+"SEP1 + novos efeitos","sep1_global","novos","prod_max",8652.75545555721,8579.34216709629,7702.43276134948,9583.99327157882,8335.5,TRUE,243.842167096285
+"SEP1 + novos efeitos","sep1_global","novos","prod_media",5014.90976282101,4985.18439567595,4757.66639217039,5320.72061473665,5074.41523972603,TRUE,-89.2308440500728
+"SEP1 + novos efeitos","sep1_global","novos","prod_mediana",5010.36105154601,4988.14242778466,4717.24557429232,5306.7224964392,5061,TRUE,-72.8575722153419
+"SEP1 + novos efeitos","sep1_global","novos","prod_min",1146.3098992564,1268.16213531144,-136.968378219046,2102.22020327687,1153.5,TRUE,114.662135311438
+"SEP1 + novos efeitos","sep1_global","novos","prod_q01",2133.4804529409,2180.78616660884,980.128977293188,2769.1271776859,2046.915,TRUE,133.871166608843
+"SEP1 + novos efeitos","sep1_global","novos","prod_q05",3005.52828895574,3026.07865255249,2450.97542446304,3386.17657272281,2715.3,TRUE,310.778652552493
+"SEP1 + novos efeitos","sep1_global","novos","prod_q50",5010.36105154601,4988.14242778466,4717.24557429232,5306.7224964392,5061,TRUE,-72.8575722153419
+"SEP1 + novos efeitos","sep1_global","novos","prod_q95",7043.47689939652,7025.52212180972,6586.16614103419,7693.8267011631,7068.225,TRUE,-42.7028781902818
+"SEP1 + novos efeitos","sep1_global","novos","prod_q99",7809.20283986505,7750.89983099857,7142.08132644929,8543.81520053597,7546.5,TRUE,204.399830998574
+"SEP1 + novos efeitos","sep1_global","novos","prop_prod_negativa",3.29293993677555e-05,0,0,0.000570776255707763,0,TRUE,0
