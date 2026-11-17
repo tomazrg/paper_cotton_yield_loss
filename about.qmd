@@ -1,0 +1,59 @@
+---
+title: ""
+message: false
+warning: false
+---
+
+```{r}
+ts = readxl::read_xlsx("data/mancha_alvo_parcelas.xlsx")
+
+ts$prod = ts$prod*15
+```
+
+```{r}
+ts1 = ts %>% 
+  filter(!is.na(desfolha_folhas_m))
+
+
+ts2 = ts %>% 
+  filter(tratamento %in% c("Testemunha"))
+
+ts2 = ts %>% 
+  filter(!is.na(indice_intensidade)) %>% 
+  filter(!is.na(prod))
+
+cor(ts2$indice_intensidade, ts2$prod)
+
+ts %>% 
+  ggplot(aes(indice_intensidade, prod, group = ensaio_id))+
+  geom_point()+
+  geom_smooth(se = F, method = "lm")
+```
+
+```{r}
+
+library(lme4)
+
+model1 = lmer(prod ~ indice_intensidade + (1|ensaio_id), data = ts)
+summary(model1)
+confint(model1)
+
+model2 <- lmer(prod ~ indice_intensidade + (1 + indice_intensidade | ensaio_id), data = ts)
+
+model2b <- lmer(prod ~ indice_intensidade + (1 + indice_intensidade || ensaio_id), data = ts)
+
+model2b <- lmer(prod ~ indice_intensidade + (1 | ensaio_id) + (0 + indice_intensidade | ensaio_id), data = ts)
+
+
+anova(model1, model2b, model2)  # refaz com ML automaticamente; o teste é conservador para variâncias
+
+AIC(model1, model2b, model2)
+summary(model2)
+VarCorr(model2)     # desvios-padrão e correlação dos efeitos aleatórios
+coef(model2)        # intercepto e slope de cada ensaio (fixo + aleatório)
+ranef(model2)       # só os desvios de cada ensaio
+
+summary(model2b)
+
+confint(model2b)
+```
