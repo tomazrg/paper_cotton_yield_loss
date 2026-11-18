@@ -3420,162 +3420,8 @@ cat("4. 'Empirico por ensaio + condicionais': validacao dos ensaios observados c
 cat("5. 'Indice observado + condicionais': benchmark que simula somente o erro residual.\n")
 
 ```
-
-```{r}
-ma_c_reg = ts  %>%
-  #dplyr::select(active_ingredient, block, sev,yld) %>%
-  group_by(cultivar) %>% 
-  do(tidy(lm(.$prod ~ .$indice_intensidade)))
-
-
-ma_c_reg = ma_c_reg |> 
-filter(term %in% c("(Intercept)",".$indice_intensidade"))
- 
-ma_c_reg[ma_c_reg$term== "(Intercept)",c("parameters")] <- "Intercept"
-ma_c_reg[ma_c_reg$term== ".$indice_intensidade",c("parameters")] <- "Slope"
-
-res_b0 = ma_c_reg |> 
-  filter(parameters == "Intercept")  %>% 
-  filter(!estimate < 0)
-
-res_b1= ma_c_reg %>% 
-  filter(parameters == "Slope") %>% 
-  filter(!estimate > 0)
-
-mean(res_b0$estimate)
-```
-
-```{r}
-intercept_tss_res = ma_c_reg |> 
-  filter(parameters == "Intercept")  %>% 
-  filter(!estimate < 0)
-
-mean_intercept_res = mean(intercept_tss_res$estimate)
-sd_intercept_res = sd(intercept_tss_res$estimate)
-
-plot(ecdf(intercept_tss_res$estimate))
-curve(pnorm(x, mean_intercept_res,sd_intercept_res), add = T, col = "red")
-```
-
-```{r}
-Fx_res_b0 = environment(ecdf(intercept_tss_res$estimate))$y
-x_res_b0= environment(ecdf(intercept_tss_res$estimate))$x
-ks.test(Fx_res_b0, pnorm(x_res_b0, mean(intercept_tss_res$estimate), sd(intercept_tss_res$estimate)))
-```
-```{r}
-plot(Fx_res_b0, pnorm(x_res_b0, mean(intercept_tss_res$estimate), sd(intercept_tss_res$estimate)))
-abline(a=0,b=1)
-```
-
-```{r}
-intercep_plot_res = intercept_tss_res %>% 
-  ggplot(aes(estimate))+
-  geom_histogram(aes(y = ..density..), bins = 8,color = "white", fill = "#FF4917")+
-  #stat_function(fun=function(x) dnorm(x, mean_intercept_res, sd_intercept_res), color ="black", size =1.2)+
-  theme_bw()+
-  labs(x="Intercept (kg/ha)", y = "Density")
-intercep_plot_res
-```
-
-```{r}
-slope_tss_res = ma_c_reg |> 
-  filter(parameters == "Slope") %>% 
-  filter(!estimate > 0)
-  
-
-mean_slope = mean(slope_tss_res$estimate)
-sd_slope = sd(slope_tss_res$estimate)
-
-plot(ecdf(slope_tss_res$estimate))
-curve(pnorm(x, mean_slope, sd_slope), add = T, col = "red")
-```
-```{r}
-library(minpack.lm)
-Fx =environment(ecdf(-slope_tss_res$estimate))$y
-x = environment(ecdf(-slope_tss_res$estimate))$x
-
-slope_reg = nlsLM(Fx ~ pgamma(x, shape, rate,log = FALSE) ,
-      start = c(shape = 2.5, rate = 0.13),
-      control = nls.lm.control(maxiter = 1024))
-summary(slope_reg)
-
-
-shape_res = summary(slope_reg)$coef[1]
-rate_res = summary(slope_reg)$coef[2]
-
-Fx =environment(ecdf(-slope_tss_res$estimate))$y
-x = environment(ecdf(-slope_tss_res$estimate))$x
-ks.test(Fx, pgamma(x, shape_res, rate_res))
-```
-```{r}
-slope_plot_res = slope_tss_res %>% 
-  ggplot(aes(estimate))+
- geom_histogram(aes(y = ..density..),bins = 12, color = "white", fill = "#159EE6")+
-  theme_bw()+
-  labs(x="Slope (kg/p.p.)", y = "Density")
-slope_plot_res
-```
-```{r}
-slope_coefficient_res = ma_c_reg |> 
-  dplyr::filter(parameters == "Slope") |> 
-  #filter(estimate < 0) %>% 
-  dplyr::group_by(cultivar) |> 
-  summarise(
-    Slope = estimate
-  )
-
-slope_coefficient_res[,1] = NULL
-
-slope_coefficient_res |> 
-  filter(!Slope == "NA") |> 
-  summarise(
-mean = mean(Slope))
-```
-```{r}
-intercept_coefficient_res = ma_c_reg |> 
-  filter(parameters == "Intercept") |>
-  group_by(cultivar) |> 
-  summarise(
-    Intercept = estimate
-  )
-
-mean(intercept_coefficient_res$Intercept)
-```
-```{r}
-regression_res = cbind(slope_coefficient_res,intercept_coefficient_res)
-regression_res = regression_res %>% 
-  filter(Slope <0)
-
-correlation <- function(x, y) {
-  if (length(x) != length(y)) {
-    stop("Os vetores 'x' e 'y' devem ter o mesmo comprimento")
-  }
-  
-  cor_result <- cor(x, y, use = "complete.obs")
-  
-  return(cor_result)
-}
-
-regression_res1 = regression_res |> 
-  filter(!Slope < -1000)
-
-correlation(regression_res$Slope, regression_res$Intercept)
-
-regression_res |> 
- # filter(!Slope < -1000) |> 
-  ggplot(aes(Slope, Intercept))+
-  geom_point()
-
-
-j_res<-gera.norm.bid.geral(10000,0.51,0,0,1,1)
-
-plot(j_res[,1],j_res[,2])
-
-summary(ts$indice_intensidade)
-```
 # WORKSTATION
 Usar esses scripts
-
 
 ```{r}
 library(tidyverse)
@@ -3596,9 +3442,21 @@ ts$prod = ts$prod*15
 ts = ts %>% 
   filter(!is.na(indice_intensidade)) %>% 
   filter(!is.na(prod))
+
 ```
 
 ## MODELOS E TESTE DE INTENSIDADE
+
+Esse script foi um script de desenvolvimento, comparação e validação (Nao usar).
+
+A SEP1 ficou como:
+
+melhor distribuição paramétrica encontrada;
+alternativa paramétrica;
+análise de sensibilidade;
+evidência de que o índice é assimétrico e não Normal.
+
+Mas ela não foi o método final escolhido para gerar os índices da análise econômica.
 ```{r}
 # ============================================================================
 # SIMULACAO CONJUNTA DO INDICE DE INTENSIDADE E DA PRODUTIVIDADE
@@ -5065,7 +4923,9 @@ writexl::write_xlsx(dados_diagnostico, "dados_diagnostico.xlsx")
 ```
 
 
-## INDICE DE INTENSIDADE
+## INDICE DE INTENSIDADE (Usar esse)
+
+Trial-stratified empirical bootstrap resampling
 ```{r}
 # ============================================================================
 # SIMULACAO DO INDICE DE INTENSIDADE
@@ -5273,7 +5133,7 @@ ggsave(
 )
 ```
 
-## INTERCEPT E SLOPES
+## INTERCEPT E SLOPES (Indice)
 ```{r}
 # ============================================================================
 # SIMULACAO BIVARIADA TRUNCADA DE INTERCEPTOS E SLOPES
@@ -6596,10 +6456,454 @@ quantile(
   c(0.01, 0.025, 0.05, 0.50, 0.95, 0.975, 0.99)
 )
 ```
+## INTERCEPT E SLOPES (SEV FINAL)
+
+```{r}
+# ============================================================================
+# SIMULACAO BIVARIADA DE INTERCEPTOS E SLOPES PARA SEVERIDADE FINAL
+#
+# Modelo:
+# prod = Intercept + Slope * sev_final
+#
+# Saida:
+# interceptos_slopes_sev_final.csv
+# ============================================================================
+
+library(dplyr)
+library(tibble)
+library(lme4)
+library(MASS)
+library(ggplot2)
+
+set.seed(123)
+
+# Numero de pares desejados
+n_sim <- 40000L
+
+# Restricoes biologicas
+slope_maximo <- 0
+intercepto_minimo <- 0
+
+# Pasta de resultados
+dir_saida <- "simulacao_bivariada_sev_final"
+dir.create(dir_saida, showWarnings = FALSE, recursive = TRUE)
+
+
+# ============================================================================
+# 1. PREPARAR DADOS
+# ============================================================================
+
+dados_sev <- ts |>
+  dplyr::transmute(
+    prod = as.numeric(prod),
+    sev_final = as.numeric(sev_final),
+    ensaio_id = factor(ensaio_id)
+  ) |>
+  dplyr::filter(
+    is.finite(prod),
+    is.finite(sev_final),
+    !is.na(ensaio_id)
+  ) |>
+  droplevels()
+
+if (nrow(dados_sev) == 0L) {
+  stop("Nenhuma observacao valida foi encontrada.")
+}
+
+if (nlevels(dados_sev$ensaio_id) < 5L) {
+  warning("Poucos ensaios para estimar a covariancia intercepto-slope.")
+}
+
+
+# ============================================================================
+# 2. CENTRALIZAR SEVERIDADE APENAS PARA O AJUSTE
+# ============================================================================
+
+centro_sev <- mean(
+  dados_sev$sev_final,
+  na.rm = TRUE
+)
+
+dados_sev <- dados_sev |>
+  dplyr::mutate(
+    sev_c = sev_final - centro_sev
+  )
+
+
+# ============================================================================
+# 3. AJUSTAR MODELO MISTO CORRELACIONADO
+# ============================================================================
+
+modelo_sev <- lme4::lmer(
+  prod ~ sev_c + (1 + sev_c | ensaio_id),
+  data = dados_sev,
+  REML = TRUE,
+  control = lme4::lmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(maxfun = 200000)
+  )
+)
+
+print(summary(modelo_sev))
+print(lme4::VarCorr(modelo_sev))
+
+if (lme4::isSingular(modelo_sev, tol = 1e-4)) {
+  warning(
+    paste(
+      "O modelo apresentou ajuste singular.",
+      "A covariancia intercepto-slope pode estar mal identificada."
+    )
+  )
+}
+
+
+# ============================================================================
+# 4. EXTRAIR PARAMETROS
+# ============================================================================
+
+beta_0_c <- unname(
+  lme4::fixef(modelo_sev)[["(Intercept)"]]
+)
+
+beta_1 <- unname(
+  lme4::fixef(modelo_sev)[["sev_c"]]
+)
+
+Sigma_random <- as.matrix(
+  lme4::VarCorr(modelo_sev)$ensaio_id
+)
+
+if (!all(dim(Sigma_random) == c(2L, 2L))) {
+  stop("Nao foi possivel extrair a matriz 2 x 2 de covariancia.")
+}
+
+cat("\nCentro da severidade:", centro_sev, "\n")
+cat("Intercepto fixo centralizado:", beta_0_c, "\n")
+cat("Slope fixo:", beta_1, "\n")
+cat(
+  "Correlacao aleatoria intercepto-slope:",
+  stats::cov2cor(Sigma_random)[1, 2],
+  "\n"
+)
+
+
+# ============================================================================
+# 5. FUNCAO DE SIMULACAO BIVARIADA TRUNCADA
+# ============================================================================
+
+simular_bivariada_sev <- function(
+    n,
+    beta_0_c,
+    beta_1,
+    Sigma,
+    centro_sev,
+    slope_maximo = 0,
+    intercepto_minimo = 0,
+    seed = 123
+) {
+
+  set.seed(seed)
+
+  resultados <- list()
+  n_aceitos <- 0L
+  n_gerados <- 0L
+  lote <- max(50000L, 2L * n)
+
+  while (n_aceitos < n) {
+
+    efeitos <- MASS::mvrnorm(
+      n = lote,
+      mu = c(0, 0),
+      Sigma = Sigma
+    )
+
+    candidatos <- data.frame(
+      b0_random = efeitos[, 1],
+      b1_random = efeitos[, 2]
+    ) |>
+      dplyr::mutate(
+        # Intercepto no centro da severidade
+        Intercept_c = beta_0_c + b0_random,
+
+        # Slope total
+        Slope = beta_1 + b1_random,
+
+        # Intercepto convertido para sev_final = 0
+        Intercept =
+          Intercept_c -
+          Slope * centro_sev
+      ) |>
+      dplyr::filter(
+        is.finite(Intercept),
+        is.finite(Slope),
+        Slope <= slope_maximo,
+        Intercept >= intercepto_minimo
+      )
+
+    n_gerados <- n_gerados + lote
+
+    if (nrow(candidatos) > 0L) {
+
+      n_faltantes <- n - n_aceitos
+
+      candidatos <- candidatos |>
+        dplyr::slice_head(
+          n = min(nrow(candidatos), n_faltantes)
+        )
+
+      resultados[[length(resultados) + 1L]] <- candidatos
+      n_aceitos <- n_aceitos + nrow(candidatos)
+    }
+  }
+
+  resultado <- dplyr::bind_rows(resultados) |>
+    dplyr::slice_head(n = n) |>
+    dplyr::mutate(
+      simulacao_id = dplyr::row_number()
+    ) |>
+    dplyr::select(
+      simulacao_id,
+      Intercept,
+      Slope,
+      Intercept_c,
+      b0_random,
+      b1_random
+    )
+
+  attr(resultado, "n_gerados") <- n_gerados
+  attr(resultado, "taxa_aceitacao") <- n / n_gerados
+
+  resultado
+}
+
+
+# ============================================================================
+# 6. GERAR OS PARES
+# ============================================================================
+
+coef_sev_simulados <- simular_bivariada_sev(
+  n = n_sim,
+  beta_0_c = beta_0_c,
+  beta_1 = beta_1,
+  Sigma = Sigma_random,
+  centro_sev = centro_sev,
+  slope_maximo = slope_maximo,
+  intercepto_minimo = intercepto_minimo,
+  seed = 123
+)
+
+
+# ============================================================================
+# 7. VERIFICACOES
+# ============================================================================
+
+cat("\nResumo dos interceptos:\n")
+print(summary(coef_sev_simulados$Intercept))
+
+cat("\nResumo dos slopes:\n")
+print(summary(coef_sev_simulados$Slope))
+
+cat(
+  "\nSlopes positivos:",
+  sum(coef_sev_simulados$Slope > 0),
+  "\n"
+)
+
+cat(
+  "Interceptos negativos:",
+  sum(coef_sev_simulados$Intercept < 0),
+  "\n"
+)
+
+cat(
+  "Correlacao Intercept-Slope:",
+  cor(
+    coef_sev_simulados$Intercept,
+    coef_sev_simulados$Slope
+  ),
+  "\n"
+)
+
+cat(
+  "Taxa de aceitacao:",
+  attr(coef_sev_simulados, "taxa_aceitacao"),
+  "\n"
+)
+
+
+# ============================================================================
+# 8. COEFICIENTES DOS ENSAIOS OBSERVADOS
+# ============================================================================
+
+coef_sev_observados <- coef(modelo_sev)$ensaio_id |>
+  as.data.frame() |>
+  tibble::rownames_to_column("ensaio_id") |>
+  dplyr::rename(
+    Intercept_c = `(Intercept)`,
+    Slope = sev_c
+  ) |>
+  dplyr::mutate(
+    Intercept =
+      Intercept_c -
+      Slope * centro_sev
+  )
+
+
+# ============================================================================
+# 9. GRAFICO
+# ============================================================================
+
+grafico_sev <- ggplot2::ggplot(
+  coef_sev_simulados,
+  ggplot2::aes(
+    x = Slope,
+    y = Intercept
+  )
+) +
+  ggplot2::geom_point(
+    alpha = 0.10,
+    size = 0.8,
+    color = "#0072B2"
+  ) +
+  ggplot2::geom_point(
+    data = coef_sev_observados,
+    ggplot2::aes(
+      x = Slope,
+      y = Intercept
+    ),
+    inherit.aes = FALSE,
+    color = "#D55E00",
+    size = 2
+  ) +
+  ggplot2::geom_vline(
+    xintercept = 0,
+    linetype = 2,
+    color = "red"
+  ) +
+  ggplot2::theme_bw() +
+  ggplot2::labs(
+    title = "Interceptos e slopes para severidade final",
+    subtitle = "Azul: simulados; laranja: ensaios observados",
+    x = "Slope de severidade final",
+    y = "Intercepto em severidade final = 0"
+  )
+
+print(grafico_sev)
+
+
+# ============================================================================
+# 10. SALVAR
+# ============================================================================
+
+write.csv(
+  coef_sev_simulados,
+  file.path(
+    dir_saida,
+    "interceptos_slopes_sev_final.csv"
+  ),
+  row.names = FALSE
+)
+
+write.csv(
+  coef_sev_observados,
+  file.path(
+    dir_saida,
+    "interceptos_slopes_sev_final_observados.csv"
+  ),
+  row.names = FALSE
+)
+
+saveRDS(
+  modelo_sev,
+  file.path(
+    dir_saida,
+    "modelo_prod_sev_final.rds"
+  )
+)
+
+ggplot2::ggsave(
+  filename = file.path(
+    dir_saida,
+    "interceptos_slopes_sev_final.png"
+  ),
+  plot = grafico_sev,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+cat(
+  "\nArquivo principal:",
+  file.path(
+    dir_saida,
+    "interceptos_slopes_sev_final.csv"
+  ),
+  "\n"
+)
+```
+
+```{r}
+coef_sev_simulados |> 
+  ggplot(aes(Slope))+
+  geom_histogram(color = "white", fill = "orange3", bins =  12)
+```
+# Cotton price
+```{r}
+cotton_price = gsheet2tbl("https://docs.google.com/spreadsheets/d/1C2PQA7FSi3E26vn4PJqtcSdAS3-Uxf6h9tv-OOtCcoQ/edit?usp=sharing")
+
+cotton_price = cotton_price |> 
+  filter(Season == "2024-2025")
+```
+
+
+```{r}
+library(dplyr)
+
+cotton_price_us <- cotton_price %>%
+  filter(
+    Type == "Upland",
+    Market == "US Average"
+  ) %>%
+  transmute(
+    Date = as.Date(
+      Date,
+      format = "%m/%d/%Y"
+    ),
+
+    price_cents_lb = as.numeric(`41-4-34`)
+  ) %>%
+  filter(
+    is.finite(price_cents_lb)
+  ) %>%
+  arrange(Date)
+
+```
+
+```{r}
+cotton_price_us <- cotton_price_us %>%
+  mutate(
+    price_usd_lb =
+      price_cents_lb / 100,
+
+    price_usd_kg =
+      price_usd_lb / 0.45359237
+  )
+
+cotton_price_us |> 
+  ggplot(aes(price_usd_kg))+
+  geom_histogram(bins = 20)
+
+
+t = sample(cotton_price_us$price_usd_kg, 1000, replace = TRUE)
+
+```
+
 
 ## Damage function
 
 ```{r}
+
+
 model2 <- lmer(prod ~ sev_final + (1 + sev_final | ensaio_id), data = ts)
 
 summary(model2)
@@ -6644,73 +6948,1388 @@ ts|>
        title = "")
 ```
 
-## Temporal dynamic (epifitter)
 ```{r}
+sev  = data.frame(sev = seq(5,60, by = 10))
+yield = data.frame(yld = seq(2000,8000,by = 500))
+price = data.frame(price = seq(1000,1500, by = 100))
+slope = data.frame(slope = seq(18,33, by = 3))
+
+combined_data <- expand.grid(slope = slope$slope, sev = sev$sev, yld = yield$yld, price = price$price)
+
+ylmer_simu_min = combined_data %>% 
+  mutate(loss =((((((slope/5445.209)*40)*100)*yld)/100)/1000)*price)
+
+
+ylmer_simu_min %>%
+   filter(price == "1500") %>% 
+  ggplot(aes(slope,yld, fill = loss)) +
+  geom_tile(color = "white", size = 0.8) +
+  scale_x_continuous(breaks = seq(18, 33, by = 3)) +
+  scale_y_continuous(breaks = seq(2000, 8000, by = 500)) +
+  scale_fill_viridis_b(option = "E", 
+                     guide = guide_colorbar(barwidth = 0.3, barheight = 15), 
+                     breaks = seq(0, 1500, by = 250))+
+   geom_text(aes(label = as.integer(loss)),
+    size = 3, colour = "white")+
+   #facet_wrap(~price, labeller = as_labeller(custom_labels))+
+  theme_minimal_grid(font_size = 14) +
+  labs(
+    y = "Attainable yield (kg/ha)",
+    x = "Decline (kg/p.p)",
+    fill = "L (USD/ha)"
+  )+
+   theme(text = element_text(size = 14),
+     axis.title = element_text(size = 20, face = "bold"),
+    strip.text = element_text(size= 14, vjust = -1),
+    #axis.text.y = element_text(hjust = -3),
+    axis.text.x = element_text(vjust = 3),
+    legend.position = "right",
+    legend.justification = 0.5,
+    panel.grid = element_blank())
+```
+```{r}
+curves_s  = read.csv("data/curve_simulations.csv")
+
+head(curves_s)
+
+unique(curves_s$cenario)
+
+curves_s$severidade_final_pct = curves_s$severidade_final_pct/100
+```
+
+```{r}
+coef_dc = coef_sev_simulados |> 
+  group_by(simulacao_id) |> 
+  mutate(DC = Slope/Intercept)
+```
+
+```{r}
+fun_price = seq(10, 400, by=15)
+n_aplication = 1
+operational_cost = 10
+```
+
+# (01) BREAK-EVEN 
+
+```{r}
+pacotes <- c("dplyr", "tidyr", "ggplot2", "readr", "tibble", "stringr")
+
+faltantes <- pacotes[!vapply(pacotes, requireNamespace, logical(1), quietly = TRUE)]
+
+if (length(faltantes) > 0) {
+  stop(
+    "Instale os pacotes ausentes antes de executar: ",
+    paste(faltantes, collapse = ", ")
+  )
+}
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+  library(readr)
+  library(tibble)
+  library(stringr)
+})
+
+# ==============================================================================
+# 1. CONFIGURACAO - EDITE SOMENTE ESTE BLOCO
+# ==============================================================================
+
+SEMENTE <- 123L
+SAIDA <- "output_break_even"
+
+# Se curves_s e coef_dc ja estiverem no Global Environment, deixe NULL.
+# Caso contrario, informe os caminhos dos arquivos .csv ou .rds.
+ARQUIVO_CURVES_S <- NULL
+ARQUIVO_COEF_DC  <- NULL
+
+# Nomes das colunas principais.
+COL_ID_CURVES <- "id_sim"
+COL_ID_COEF   <- "simulacao_id"
+COL_CENARIO   <- "cenario"
+COL_TIPO      <- "tipo"
+COL_SEV       <- "severidade_final_pct"
+
+# Nome usado para reconhecer a testemunha.
+NOME_TESTEMUNHA <- "Testemunha"
+
+# ------------------------------------------------------------------------------
+# PRECO DO ALGODAO EM R$/kg
+# ------------------------------------------------------------------------------
+# Valores abaixo sao PLACEHOLDERS estruturais. Substitua pelos parametros
+# historicos ou pela distribuicao escolhida para o estudo.
+# O script usa lognormal para impedir preco negativo.
+
+PRECO_MEDIO_R_KG <- 5.00
+PRECO_DP_R_KG    <- 0.80
+
+# ------------------------------------------------------------------------------
+# CUSTO-BASE DE PRODUCAO EM R$/ha
+# ------------------------------------------------------------------------------
+# O custo-base e necessario para margem absoluta, mas cancela na decisao
+# incremental entre tratamento e testemunha.
+
+CUSTO_PRODUCAO_MEDIO_R_HA <- 8000
+CUSTO_PRODUCAO_DP_R_HA    <- 1000
+
+# ------------------------------------------------------------------------------
+# CUSTOS ADICIONAIS DOS CENARIOS EM R$/ha
+# ------------------------------------------------------------------------------
+# Defina o custo total adicional medio por hectare para cada grupo de cenarios.
+# O script associa o custo por padrao textual no nome de cenario.
+# Substitua pelos valores do seu estudo.
+
+CUSTO_EFICACIA_MEDIO_R_HA <- 300
+CUSTO_EFICACIA_DP_R_HA    <- 30
+
+CUSTO_INOCULO_50_MEDIO_R_HA <- 200
+CUSTO_INOCULO_50_DP_R_HA    <- 20
+
+CUSTO_INOCULO_75_MEDIO_R_HA <- 300
+CUSTO_INOCULO_75_DP_R_HA    <- 30
+
+CUSTO_CALENDARIO_MEDIO_R_HA <- 450
+CUSTO_CALENDARIO_DP_R_HA    <- 45
+
+# Filtragem dos coeficientes simulados.
+# FALSE preserva todos os sorteios e apenas os diagnostica.
+# TRUE remove conjuntos biologicamente invalidos antes do pareamento.
+FILTRAR_COEF_INVALIDOS <- FALSE
+
+# Limites opcionais para alpha_damage. Use NULL para nao aplicar.
+ALPHA_DAMAGE_MIN <- NULL
+ALPHA_DAMAGE_MAX <- NULL
+
+set.seed(SEMENTE)
+dir.create(SAIDA, recursive = TRUE, showWarnings = FALSE)
+
+# ==============================================================================
+# 2. FUNCOES AUXILIARES
+# ==============================================================================
+
+ler_objeto <- function(caminho) {
+  if (is.null(caminho)) return(NULL)
+  if (!file.exists(caminho)) stop("Arquivo nao encontrado: ", caminho)
+
+  ext <- tolower(tools::file_ext(caminho))
+
+  if (ext == "csv") {
+    return(readr::read_csv(caminho, show_col_types = FALSE))
+  }
+
+  if (ext == "rds") {
+    return(readRDS(caminho))
+  }
+
+  stop("Formato nao suportado. Use .csv ou .rds: ", caminho)
+}
+
+rlnorm_media_dp <- function(n, media, dp) {
+  if (!is.finite(media) || media <= 0) {
+    stop("A media da lognormal deve ser positiva.")
+  }
+
+  if (!is.finite(dp) || dp < 0) {
+    stop("O desvio-padrao da lognormal deve ser >= 0.")
+  }
+
+  if (dp == 0) return(rep(media, n))
+
+  sigma2 <- log1p((dp / media)^2)
+  meanlog <- log(media) - sigma2 / 2
+  sdlog <- sqrt(sigma2)
+
+  stats::rlnorm(n, meanlog = meanlog, sdlog = sdlog)
+}
+
+quantil_seguro <- function(x, p) {
+  if (all(is.na(x))) return(NA_real_)
+  unname(stats::quantile(x, probs = p, na.rm = TRUE, names = FALSE))
+}
+
+normaliza_texto <- function(x) {
+  x <- stringr::str_to_lower(trimws(as.character(x)))
+  x <- iconv(x, from = "", to = "ASCII//TRANSLIT")
+  x
+}
+
+atribui_parametros_custo <- function(cenario) {
+  z <- normaliza_texto(cenario)
+
+  dplyr::case_when(
+    stringr::str_detect(z, "calend") ~ "calendario",
+    stringr::str_detect(z, "inoculo") & stringr::str_detect(z, "75") ~ "inoculo_75",
+    stringr::str_detect(z, "inoculo") & stringr::str_detect(z, "50") ~ "inoculo_50",
+    stringr::str_detect(z, "efic") ~ "eficacia",
+    TRUE ~ "nao_classificado"
+  )
+}
+
+# ==============================================================================
+# 3. CARREGAR OS INPUTS
+# ==============================================================================
+
+if (!exists("curves_s", inherits = TRUE)) {
+  curves_s <- ler_objeto(ARQUIVO_CURVES_S)
+}
+
+if (!exists("coef_dc", inherits = TRUE)) {
+  coef_dc <- ler_objeto(ARQUIVO_COEF_DC)
+}
+
+if (is.null(curves_s)) {
+  stop(
+    "curves_s nao esta no ambiente e ARQUIVO_CURVES_S nao foi informado."
+  )
+}
+
+if (is.null(coef_dc)) {
+  stop(
+    "coef_dc nao esta no ambiente e ARQUIVO_COEF_DC nao foi informado."
+  )
+}
+
+curves_s <- as.data.frame(curves_s)
+coef_dc  <- as.data.frame(coef_dc)
+
+# ==============================================================================
+# 4. VALIDAR E PREPARAR curves_s
+# ==============================================================================
+
+cols_curves_obrigatorias <- c(
+  COL_ID_CURVES,
+  COL_CENARIO,
+  COL_TIPO,
+  COL_SEV
+)
+
+faltantes_curves <- setdiff(cols_curves_obrigatorias, names(curves_s))
+
+if (length(faltantes_curves) > 0) {
+  stop(
+    "Colunas ausentes em curves_s: ",
+    paste(faltantes_curves, collapse = ", ")
+  )
+}
+
+curves0 <- curves_s %>%
+  dplyr::rename(
+    id_sim = dplyr::all_of(COL_ID_CURVES),
+    cenario = dplyr::all_of(COL_CENARIO),
+    tipo = dplyr::all_of(COL_TIPO),
+    sev_prop = dplyr::all_of(COL_SEV)
+  ) %>%
+  dplyr::mutate(
+    id_sim = as.integer(id_sim),
+    cenario = as.character(cenario),
+    tipo = as.character(tipo),
+    sev_prop = as.numeric(sev_prop)
+  )
+
+# Evitar confusao com o alpha do dano.
+if ("alpha" %in% names(curves0)) {
+  curves0 <- curves0 %>%
+    dplyr::rename(alpha_curve = alpha)
+}
+
+curves0 <- curves0 %>%
+  dplyr::mutate(
+    is_control =
+      normaliza_texto(cenario) == normaliza_texto(NOME_TESTEMUNHA) |
+      normaliza_texto(tipo) == "testemunha"
+  )
+
+if (anyNA(curves0$id_sim)) {
+  stop("Existem valores ausentes ou invalidos em id_sim.")
+}
+
+if (anyNA(curves0$sev_prop)) {
+  stop("Existem valores ausentes em severidade_final_pct.")
+}
+
+if (any(curves0$sev_prop < 0 | curves0$sev_prop > 1)) {
+  print(summary(curves0$sev_prop))
+  stop(
+    "A severidade deve estar em PROPORCAO entre 0 e 1. ",
+    "Nao divida por 100 neste script."
+  )
+}
+
+if (!any(curves0$is_control)) {
+  stop("Nenhuma testemunha foi identificada em curves_s.")
+}
+
+if (all(curves0$is_control)) {
+  stop("Nenhum cenario de tratamento foi identificado em curves_s.")
+}
+
+duplicadas_curves <- curves0 %>%
+  dplyr::count(id_sim, cenario, name = "n") %>%
+  dplyr::filter(n != 1)
+
+if (nrow(duplicadas_curves) > 0) {
+  print(dplyr::slice_head(duplicadas_curves, n = 20))
+  stop("Existem combinacoes id_sim x cenario duplicadas.")
+}
+
+cat("\nCenarios encontrados em curves_s:\n")
+print(curves0 %>% dplyr::count(cenario, tipo, is_control))
+
+cat("\nResumo da severidade em proporcao:\n")
+print(summary(curves0$sev_prop))
+
+# ==============================================================================
+# 5. VALIDAR E PREPARAR coef_dc
+# ==============================================================================
+
+cols_coef_obrigatorias <- c(COL_ID_COEF, "Intercept", "Slope", "DC")
+
+faltantes_coef <- setdiff(cols_coef_obrigatorias, names(coef_dc))
+
+if (length(faltantes_coef) > 0) {
+  stop(
+    "Colunas ausentes em coef_dc: ",
+    paste(faltantes_coef, collapse = ", ")
+  )
+}
+
+coef0 <- coef_dc %>%
+  dplyr::transmute(
+    id_sim = as.integer(.data[[COL_ID_COEF]]),
+    b0 = as.numeric(Intercept),
+    b1 = as.numeric(Slope),
+    DC = as.numeric(DC)
+  )
+
+# Se houver uma coluna alpha no coef_dc, use-a. Caso contrario, alpha=100*DC.
+# O fator 100 e necessario se b1/DC foram definidos por ponto percentual,
+# enquanto sev_prop esta em proporcao 0-1.
+if ("alpha" %in% names(coef_dc)) {
+  coef0$alpha_damage <- as.numeric(coef_dc$alpha)
+  FONTE_ALPHA <- "coluna alpha de coef_dc"
+} else {
+  coef0$alpha_damage <- 100 * coef0$DC
+  FONTE_ALPHA <- "100 * DC"
+}
+
+if (anyDuplicated(coef0$id_sim) > 0) {
+  stop("coef_dc possui mais de uma linha para o mesmo simulacao_id.")
+}
+
+if (anyNA(coef0$id_sim) || anyNA(coef0$b0) || anyNA(coef0$b1) ||
+    anyNA(coef0$DC) || anyNA(coef0$alpha_damage)) {
+  stop("Existem valores ausentes ou invalidos em coef_dc.")
+}
+
+coef0 <- coef0 %>%
+  dplyr::mutate(
+    DC_recalculado = b1 / b0,
+    diferenca_DC = DC - DC_recalculado,
+    coef_valido =
+      is.finite(b0) &
+      is.finite(b1) &
+      is.finite(DC) &
+      is.finite(alpha_damage) &
+      b0 > 0 &
+      b1 < 0 &
+      alpha_damage < 0
+  )
+
+if (!is.null(ALPHA_DAMAGE_MIN)) {
+  coef0$coef_valido <- coef0$coef_valido &
+    coef0$alpha_damage >= ALPHA_DAMAGE_MIN
+}
+
+if (!is.null(ALPHA_DAMAGE_MAX)) {
+  coef0$coef_valido <- coef0$coef_valido &
+    coef0$alpha_damage <= ALPHA_DAMAGE_MAX
+}
+
+coef_diagnostic <- coef0 %>%
+  dplyr::summarise(
+    n_total = dplyr::n(),
+    n_validos = sum(coef_valido),
+    n_invalidos = sum(!coef_valido),
+    b0_min = min(b0),
+    b0_mediana = median(b0),
+    b0_max = max(b0),
+    b1_min = min(b1),
+    b1_mediana = median(b1),
+    b1_max = max(b1),
+    DC_min = min(DC),
+    DC_mediana = median(DC),
+    DC_max = max(DC),
+    alpha_min = min(alpha_damage),
+    alpha_mediana = median(alpha_damage),
+    alpha_max = max(alpha_damage),
+    max_abs_diferenca_DC = max(abs(diferenca_DC))
+  )
+
+cat("\nFonte de alpha_damage:", FONTE_ALPHA, "\n")
+cat("\nDiagnostico de coef_dc:\n")
+print(coef_diagnostic)
+
+if (coef_diagnostic$max_abs_diferenca_DC > 1e-6) {
+  warning(
+    "DC nao e exatamente igual a Slope/Intercept. ",
+    "Confirme a definicao de DC antes da analise final."
+  )
+}
+
+if (FILTRAR_COEF_INVALIDOS) {
+  ids_validos <- coef0$id_sim[coef0$coef_valido]
+  coef0 <- coef0 %>% dplyr::filter(coef_valido)
+  curves0 <- curves0 %>% dplyr::filter(id_sim %in% ids_validos)
+}
+
+# ==============================================================================
+# 6. SEPARAR TESTEMUNHA E TRATAMENTOS
+# ==============================================================================
+
+control <- curves0 %>%
+  dplyr::filter(is_control) %>%
+  dplyr::transmute(
+    id_sim,
+    sev_yn_prop = sev_prop
+  )
+
+if (anyDuplicated(control$id_sim) > 0) {
+  stop("Existe mais de uma testemunha para o mesmo id_sim.")
+}
+
+treatments <- curves0 %>%
+  dplyr::filter(!is_control) %>%
+  dplyr::transmute(
+    id_sim,
+    cenario,
+    tipo,
+    modelo = if ("modelo" %in% names(curves0)) as.character(modelo) else NA_character_,
+    y0 = if ("y0" %in% names(curves0)) as.numeric(y0) else NA_real_,
+    r = if ("r" %in% names(curves0)) as.numeric(r) else NA_real_,
+    alpha_curve = if ("alpha_curve" %in% names(curves0)) as.numeric(alpha_curve) else NA_real_,
+    sev_yf_prop = sev_prop
+  )
+
+if (!setequal(control$id_sim, coef0$id_sim)) {
+  ids_sem_coef <- setdiff(control$id_sim, coef0$id_sim)
+  ids_sem_curva <- setdiff(coef0$id_sim, control$id_sim)
+
+  cat("\nIDs da testemunha sem coeficiente:", length(ids_sem_coef), "\n")
+  cat("IDs de coef_dc sem testemunha:", length(ids_sem_curva), "\n")
+
+  stop("Os IDs da testemunha e coef_dc nao coincidem.")
+}
+
+contagem_trat <- treatments %>%
+  dplyr::count(cenario, name = "n")
+
+if (any(contagem_trat$n != nrow(control))) {
+  print(contagem_trat)
+  stop("Nem todos os cenarios possuem o mesmo numero de simulacoes da testemunha.")
+}
+
+simulation_base <- treatments %>%
+  dplyr::left_join(control, by = "id_sim") %>%
+  dplyr::left_join(
+    coef0 %>% dplyr::select(-coef_valido),
+    by = "id_sim"
+  )
+
+if (anyNA(simulation_base$sev_yn_prop)) {
+  stop("Alguns tratamentos nao encontraram testemunha correspondente.")
+}
+
+if (anyNA(simulation_base$b0)) {
+  stop("Algumas curvas nao encontraram coeficientes em coef_dc.")
+}
+
+n_esperado <- nrow(control) * dplyr::n_distinct(treatments$cenario)
+
+if (nrow(simulation_base) != n_esperado) {
+  stop(
+    "A juncao produziu numero inesperado de linhas. Esperado: ",
+    n_esperado, "; obtido: ", nrow(simulation_base), "."
+  )
+}
+
+cat("\nPareamento concluido:\n")
+cat("Simulacoes da testemunha:", nrow(control), "\n")
+cat("Cenarios de tratamento:", dplyr::n_distinct(treatments$cenario), "\n")
+cat("Comparacoes economicas:", nrow(simulation_base), "\n")
+
+# ==============================================================================
+# 7. SIMULAR PRECO E CUSTO-BASE UMA VEZ POR id_sim
+# ==============================================================================
+
+set.seed(SEMENTE + 1000L)
+
+market_draws <- tibble::tibble(
+  id_sim = control$id_sim,
+  cotton_price_kg = rlnorm_media_dp(
+    nrow(control),
+    PRECO_MEDIO_R_KG,
+    PRECO_DP_R_KG
+  ),
+  production_cost_ha = rlnorm_media_dp(
+    nrow(control),
+    CUSTO_PRODUCAO_MEDIO_R_HA,
+    CUSTO_PRODUCAO_DP_R_HA
+  )
+)
+
+# ==============================================================================
+# 8. DEFINIR E SIMULAR O CUSTO ADICIONAL DOS TRATAMENTOS
+# ==============================================================================
+
+cenario_cost_params <- treatments %>%
+  dplyr::distinct(cenario) %>%
+  dplyr::mutate(
+    grupo_custo = atribui_parametros_custo(cenario),
+    cost_mean = dplyr::case_when(
+      grupo_custo == "eficacia" ~ CUSTO_EFICACIA_MEDIO_R_HA,
+      grupo_custo == "inoculo_50" ~ CUSTO_INOCULO_50_MEDIO_R_HA,
+      grupo_custo == "inoculo_75" ~ CUSTO_INOCULO_75_MEDIO_R_HA,
+      grupo_custo == "calendario" ~ CUSTO_CALENDARIO_MEDIO_R_HA,
+      TRUE ~ NA_real_
+    ),
+    cost_sd = dplyr::case_when(
+      grupo_custo == "eficacia" ~ CUSTO_EFICACIA_DP_R_HA,
+      grupo_custo == "inoculo_50" ~ CUSTO_INOCULO_50_DP_R_HA,
+      grupo_custo == "inoculo_75" ~ CUSTO_INOCULO_75_DP_R_HA,
+      grupo_custo == "calendario" ~ CUSTO_CALENDARIO_DP_R_HA,
+      TRUE ~ NA_real_
+    )
+  )
+
+if (any(cenario_cost_params$grupo_custo == "nao_classificado") ||
+    anyNA(cenario_cost_params$cost_mean) ||
+    anyNA(cenario_cost_params$cost_sd)) {
+  print(cenario_cost_params)
+  stop(
+    "Existem cenarios sem classificacao de custo. ",
+    "Edite atribui_parametros_custo() ou a configuracao de custos."
+  )
+}
+
+cat("\nParametros de custo atribuídos aos cenarios:\n")
+print(cenario_cost_params)
+
+cost_keys <- treatments %>%
+  dplyr::distinct(id_sim, cenario) %>%
+  dplyr::left_join(cenario_cost_params, by = "cenario")
+
+set.seed(SEMENTE + 2000L)
+
+treatment_cost_draws <- cost_keys %>%
+  dplyr::group_by(cenario) %>%
+  dplyr::mutate(
+    treatment_cost_ha = rlnorm_media_dp(
+      dplyr::n(),
+      dplyr::first(cost_mean),
+      dplyr::first(cost_sd)
+    )
+  ) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(
+    id_sim,
+    cenario,
+    grupo_custo,
+    treatment_cost_ha
+  )
+
+# ==============================================================================
+# 9. CALCULAR PRODUTIVIDADE E RESULTADOS ECONOMICOS
+# ==============================================================================
+
+# Equacao usada:
+#   Y = b0 * (1 + alpha_damage * S)
+# onde S esta em proporcao 0-1 e alpha_damage e negativo.
+# Se alpha_damage = 100*DC, a formula e equivalente a:
+#   Y = b0 + b1 * (100*S)
+
+ economic_simulation <- simulation_base %>%
+  dplyr::left_join(market_draws, by = "id_sim") %>%
+  dplyr::left_join(
+    treatment_cost_draws,
+    by = c("id_sim", "cenario")
+  ) %>%
+  dplyr::mutate(
+    yn = b0 * (1 + alpha_damage * sev_yn_prop),
+    yf = b0 * (1 + alpha_damage * sev_yf_prop),
+
+    yield_gain_kg_ha = yf - yn,
+    yield_gain_percent = dplyr::if_else(
+      yn > 0,
+      100 * yield_gain_kg_ha / yn,
+      NA_real_
+    ),
+
+    severity_reduction_pp = 100 * (sev_yn_prop - sev_yf_prop),
+    severity_reduction_percent = dplyr::if_else(
+      sev_yn_prop > 0,
+      100 * (1 - sev_yf_prop / sev_yn_prop),
+      NA_real_
+    ),
+
+    gross_benefit_ha = yield_gain_kg_ha * cotton_price_kg,
+    net_return_ha = gross_benefit_ha - treatment_cost_ha,
+    profitable = as.integer(net_return_ha >= 0),
+
+    benefit_cost_ratio = dplyr::if_else(
+      treatment_cost_ha > 0,
+      gross_benefit_ha / treatment_cost_ha,
+      NA_real_
+    ),
+
+    break_even_yield_kg_ha = treatment_cost_ha / cotton_price_kg,
+
+    break_even_price_kg = dplyr::if_else(
+      yield_gain_kg_ha > 0,
+      treatment_cost_ha / yield_gain_kg_ha,
+      NA_real_
+    ),
+
+    maximum_affordable_cost_ha = gross_benefit_ha,
+
+    control_revenue_ha = yn * cotton_price_kg,
+    treated_revenue_ha = yf * cotton_price_kg,
+
+    control_margin_ha = control_revenue_ha - production_cost_ha,
+    treated_margin_ha =
+      treated_revenue_ha - production_cost_ha - treatment_cost_ha,
+
+    margin_difference_ha = treated_margin_ha - control_margin_ha
+  )
+
+# ==============================================================================
+# 10. DIAGNOSTICOS
+# ==============================================================================
+
+ economic_diagnostic <- economic_simulation %>%
+  dplyr::summarise(
+    n_rows = dplyr::n(),
+    n_scenarios = dplyr::n_distinct(cenario),
+    n_simulations = dplyr::n_distinct(id_sim),
+    invalid_yn = sum(!is.finite(yn) | yn <= 0),
+    invalid_yf = sum(!is.finite(yf) | yf <= 0),
+    negative_yield_gain = sum(yield_gain_kg_ha < 0, na.rm = TRUE),
+    nonpositive_price = sum(!is.finite(cotton_price_kg) | cotton_price_kg <= 0),
+    negative_treatment_cost =
+      sum(!is.finite(treatment_cost_ha) | treatment_cost_ha < 0),
+    missing_values = sum(!stats::complete.cases(
+      yn, yf, yield_gain_kg_ha, cotton_price_kg, treatment_cost_ha,
+      net_return_ha
+    ))
+  )
+
+cat("\nDiagnostico final:\n")
+print(economic_diagnostic)
+
+if (economic_diagnostic$invalid_yn > 0 || economic_diagnostic$invalid_yf > 0) {
+  warning(
+    "Foram geradas produtividades nao positivas. ",
+    "Revise os coeficientes ou ative FILTRAR_COEF_INVALIDOS."
+  )
+}
+
+if (economic_diagnostic$negative_yield_gain > 0) {
+  warning(
+    "Existem tratamentos com ganho de produtividade negativo. ",
+    "Mantenha-os para diagnostico; nao remova sem justificativa."
+  )
+}
+
+# ==============================================================================
+# 11. RESUMO POR CENARIO
+# ==============================================================================
+
+ economic_summary <- economic_simulation %>%
+  dplyr::group_by(cenario, tipo, grupo_custo) %>%
+  dplyr::summarise(
+    n = dplyr::n(),
+    n_ids = dplyr::n_distinct(id_sim),
+
+    sev_testemunha_media = mean(sev_yn_prop, na.rm = TRUE),
+    sev_testemunha_mediana = median(sev_yn_prop, na.rm = TRUE),
+    sev_tratada_media = mean(sev_yf_prop, na.rm = TRUE),
+    sev_tratada_mediana = median(sev_yf_prop, na.rm = TRUE),
+    reducao_sev_pp_mediana = median(severity_reduction_pp, na.rm = TRUE),
+    reducao_sev_pct_mediana = median(severity_reduction_percent, na.rm = TRUE),
+
+    yn_media_kg_ha = mean(yn, na.rm = TRUE),
+    yn_mediana_kg_ha = median(yn, na.rm = TRUE),
+    yf_media_kg_ha = mean(yf, na.rm = TRUE),
+    yf_mediana_kg_ha = median(yf, na.rm = TRUE),
+
+    ganho_medio_kg_ha = mean(yield_gain_kg_ha, na.rm = TRUE),
+    ganho_mediano_kg_ha = median(yield_gain_kg_ha, na.rm = TRUE),
+    ganho_q025_kg_ha = quantil_seguro(yield_gain_kg_ha, 0.025),
+    ganho_q975_kg_ha = quantil_seguro(yield_gain_kg_ha, 0.975),
+    ganho_percentual_mediano = median(yield_gain_percent, na.rm = TRUE),
+
+    preco_medio_r_kg = mean(cotton_price_kg, na.rm = TRUE),
+    preco_mediano_r_kg = median(cotton_price_kg, na.rm = TRUE),
+    custo_producao_mediano_r_ha = median(production_cost_ha, na.rm = TRUE),
+    custo_tratamento_mediano_r_ha = median(treatment_cost_ha, na.rm = TRUE),
+
+    beneficio_bruto_medio_r_ha = mean(gross_benefit_ha, na.rm = TRUE),
+    beneficio_bruto_mediano_r_ha = median(gross_benefit_ha, na.rm = TRUE),
+
+    retorno_liquido_medio_r_ha = mean(net_return_ha, na.rm = TRUE),
+    retorno_liquido_mediano_r_ha = median(net_return_ha, na.rm = TRUE),
+    retorno_liquido_q025_r_ha = quantil_seguro(net_return_ha, 0.025),
+    retorno_liquido_q25_r_ha = quantil_seguro(net_return_ha, 0.25),
+    retorno_liquido_q75_r_ha = quantil_seguro(net_return_ha, 0.75),
+    retorno_liquido_q975_r_ha = quantil_seguro(net_return_ha, 0.975),
+
+    prob_retorno_positivo = mean(profitable, na.rm = TRUE),
+    prob_retorno_positivo_pct = 100 * mean(profitable, na.rm = TRUE),
+
+    BCR_mediana = median(benefit_cost_ratio, na.rm = TRUE),
+    break_even_yield_mediano_kg_ha =
+      median(break_even_yield_kg_ha, na.rm = TRUE),
+    break_even_price_mediano_r_kg =
+      median(break_even_price_kg, na.rm = TRUE),
+
+    margem_testemunha_mediana_r_ha =
+      median(control_margin_ha, na.rm = TRUE),
+    margem_tratada_mediana_r_ha =
+      median(treated_margin_ha, na.rm = TRUE),
+    diferenca_margem_mediana_r_ha =
+      median(margin_difference_ha, na.rm = TRUE),
+
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(dplyr::desc(prob_retorno_positivo_pct))
+
+cat("\nResumo economico por cenario:\n")
+print(economic_summary, n = Inf, width = Inf)
+
+# ==============================================================================
+# 12. SALVAR RESULTADOS
+# ==============================================================================
+
+parametros_economicos_usados <- tibble::tibble(
+  parametro = c(
+    "PRECO_MEDIO_R_KG",
+    "PRECO_DP_R_KG",
+    "CUSTO_PRODUCAO_MEDIO_R_HA",
+    "CUSTO_PRODUCAO_DP_R_HA",
+    "CUSTO_EFICACIA_MEDIO_R_HA",
+    "CUSTO_EFICACIA_DP_R_HA",
+    "CUSTO_INOCULO_50_MEDIO_R_HA",
+    "CUSTO_INOCULO_50_DP_R_HA",
+    "CUSTO_INOCULO_75_MEDIO_R_HA",
+    "CUSTO_INOCULO_75_DP_R_HA",
+    "CUSTO_CALENDARIO_MEDIO_R_HA",
+    "CUSTO_CALENDARIO_DP_R_HA"
+  ),
+  valor = c(
+    PRECO_MEDIO_R_KG,
+    PRECO_DP_R_KG,
+    CUSTO_PRODUCAO_MEDIO_R_HA,
+    CUSTO_PRODUCAO_DP_R_HA,
+    CUSTO_EFICACIA_MEDIO_R_HA,
+    CUSTO_EFICACIA_DP_R_HA,
+    CUSTO_INOCULO_50_MEDIO_R_HA,
+    CUSTO_INOCULO_50_DP_R_HA,
+    CUSTO_INOCULO_75_MEDIO_R_HA,
+    CUSTO_INOCULO_75_DP_R_HA,
+    CUSTO_CALENDARIO_MEDIO_R_HA,
+    CUSTO_CALENDARIO_DP_R_HA
+  ),
+  observacao = c(
+    rep("Substituir pelos valores definitivos do estudo", 12)
+  )
+)
+
+readr::write_csv(
+  economic_simulation,
+  file.path(SAIDA, "simulacao_economica_completa.csv")
+)
+
+readr::write_csv(
+  economic_summary,
+  file.path(SAIDA, "resumo_economico_por_cenario.csv")
+)
+
+readr::write_csv(
+  economic_diagnostic,
+  file.path(SAIDA, "diagnostico_simulacao_economica.csv")
+)
+
+readr::write_csv(
+  coef_diagnostic,
+  file.path(SAIDA, "diagnostico_coeficientes_dc.csv")
+)
+
+readr::write_csv(
+  cenario_cost_params,
+  file.path(SAIDA, "custos_atribuidos_aos_cenarios.csv")
+)
+
+readr::write_csv(
+  parametros_economicos_usados,
+  file.path(SAIDA, "parametros_economicos_usados.csv")
+)
+
+# ==============================================================================
+# 13. GRAFICOS
+# ==============================================================================
+
+tema <- ggplot2::theme_bw(base_size = 12) +
+  ggplot2::theme(
+    panel.grid.minor = ggplot2::element_blank(),
+    legend.position = "bottom"
+  )
+
+# Probabilidade de retorno positivo.
+fig_prob <- ggplot2::ggplot(
+  economic_summary,
+  ggplot2::aes(
+    x = stats::reorder(cenario, prob_retorno_positivo_pct),
+    y = prob_retorno_positivo_pct
+  )
+) +
+  ggplot2::geom_col(fill = "#355070", width = 0.70) +
+  ggplot2::geom_text(
+    ggplot2::aes(label = sprintf("%.1f%%", prob_retorno_positivo_pct)),
+    hjust = -0.10,
+    size = 3.5
+  ) +
+  ggplot2::coord_flip(clip = "off") +
+  ggplot2::scale_y_continuous(
+    limits = c(0, 105),
+    breaks = seq(0, 100, by = 20)
+  ) +
+  ggplot2::labs(
+    x = NULL,
+    y = "Probabilidade de retorno positivo (%)"
+  ) +
+  tema
+
+# Retorno liquido por cenario.
+fig_return <- ggplot2::ggplot(
+  economic_simulation,
+  ggplot2::aes(x = cenario, y = net_return_ha)
+) +
+  ggplot2::geom_hline(
+    yintercept = 0,
+    linetype = 2,
+    colour = "#b2182b"
+  ) +
+  ggplot2::geom_boxplot(
+    outlier.shape = NA,
+    fill = "grey85",
+    colour = "grey25",
+    width = 0.65
+  ) +
+  ggplot2::coord_flip() +
+  ggplot2::labs(
+    x = NULL,
+    y = "Retorno liquido incremental (R$/ha)"
+  ) +
+  tema
+
+# Ganho de produtividade por cenario.
+fig_gain <- ggplot2::ggplot(
+  economic_simulation,
+  ggplot2::aes(x = cenario, y = yield_gain_kg_ha)
+) +
+  ggplot2::geom_hline(
+    yintercept = 0,
+    linetype = 2,
+    colour = "grey40"
+  ) +
+  ggplot2::geom_boxplot(
+    outlier.shape = NA,
+    fill = "#b8c0d9",
+    colour = "#355070",
+    width = 0.65
+  ) +
+  ggplot2::coord_flip() +
+  ggplot2::labs(
+    x = NULL,
+    y = "Ganho de produtividade (kg/ha)"
+  ) +
+  tema
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig1_probabilidade_retorno_positivo.png"),
+  fig_prob,
+  width = 9,
+  height = 5.5,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig2_retorno_liquido_por_cenario.png"),
+  fig_return,
+  width = 9,
+  height = 5.5,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig3_ganho_produtividade_por_cenario.png"),
+  fig_gain,
+  width = 9,
+  height = 5.5,
+  dpi = 300
+)
+
+print(fig_prob)
+print(fig_return)
+print(fig_gain)
+
+# ==============================================================================
+# 14. GRADE PARA HEATMAPS: PRECO DO ALGODAO x CUSTO DO TRATAMENTO
+# ==============================================================================
+# A parte acima preserva a simulacao probabilistica de preco e custo.
+# Esta secao adicional cria uma grade deterministica para responder:
+# "qual e a probabilidade de o beneficio economico ser >= ao custo"
+# para cada combinacao de preco de venda (R$/kg) e custo adicional (R$/ha).
+#
+# IMPORTANTE:
+# - Nao multiplicamos novamente as 40.000 simulacoes de severidade por sorteios
+#   de preco/custo.
+# - Primeiro calculamos o ganho de produtividade por id_sim x cenario.
+# - Depois avaliamos esse MESMO conjunto de 40.000 ganhos em cada celula da
+#   grade economica.
+# - Assim, cada celula do heatmap e baseada em ate 40.000 simulacoes.
+#
+# Edite as duas grades abaixo conforme a faixa economica que deseja explorar.
+
+GRADE_PRECO_R_KG <- seq(2.0, 8.0, by = 0.25)
+GRADE_CUSTO_R_HA <- seq(0, 1200, by = 50)
+
+# Base epidemiologica/economica que independe dos sorteios de preco e custo.
+heat_base <- economic_simulation %>%
+  dplyr::select(
+    id_sim,
+    cenario,
+    tipo,
+    sev_yn_prop,
+    sev_yf_prop,
+    b0,
+    b1,
+    DC,
+    alpha_damage,
+    yn,
+    yf,
+    yield_gain_kg_ha
+  )
+
+# Grade completa de preco x custo.
+heat_grid <- tidyr::crossing(
+  cotton_price_kg = GRADE_PRECO_R_KG,
+  treatment_cost_ha = GRADE_CUSTO_R_HA
+)
+
+# ------------------------------------------------------------------------------
+# Funcao que calcula a superficie economica de um cenario.
+# ------------------------------------------------------------------------------
+# Para cada preco:
+#   gross_benefit = yield_gain_kg_ha * preco
+#
+# Para cada custo:
+#   profitable = gross_benefit >= custo
+#
+# A probabilidade e a proporcao dos 40.000 sorteios epidemiologicos/DC que
+# satisfazem a condicao.
+
+calcula_heatmap_cenario <- function(df_cenario, grade) {
+
+  ganho <- df_cenario$yield_gain_kg_ha
+  ganho <- ganho[is.finite(ganho)]
+
+  if (!length(ganho)) {
+    stop("Nao ha ganhos de produtividade validos no cenario: ",
+         unique(df_cenario$cenario))
+  }
+
+  out <- vector("list", length(GRADE_PRECO_R_KG))
+
+  for (i in seq_along(GRADE_PRECO_R_KG)) {
+
+    preco_i <- GRADE_PRECO_R_KG[i]
+    beneficio_i <- ganho * preco_i
+
+    prob_i <- vapply(
+      GRADE_CUSTO_R_HA,
+      function(custo_i) mean(beneficio_i >= custo_i, na.rm = TRUE),
+      numeric(1)
+    )
+
+    net_med_i <- vapply(
+      GRADE_CUSTO_R_HA,
+      function(custo_i) median(beneficio_i - custo_i, na.rm = TRUE),
+      numeric(1)
+    )
+
+    net_mean_i <- vapply(
+      GRADE_CUSTO_R_HA,
+      function(custo_i) mean(beneficio_i - custo_i, na.rm = TRUE),
+      numeric(1)
+    )
+
+    out[[i]] <- tibble::tibble(
+      cotton_price_kg = preco_i,
+      treatment_cost_ha = GRADE_CUSTO_R_HA,
+      prob = prob_i,
+      prob_pct = 100 * prob_i,
+      net_return_median_ha = net_med_i,
+      net_return_mean_ha = net_mean_i
+    )
+  }
+
+  dplyr::bind_rows(out)
+}
+
+# Calcular uma superficie independente para cada cenario.
+HEAT <- heat_base %>%
+  dplyr::group_split(cenario) %>%
+  lapply(function(z) {
+
+    nome <- unique(z$cenario)
+    tipo_z <- unique(z$tipo)
+
+    h <- calcula_heatmap_cenario(z, heat_grid)
+    h$cenario <- nome
+    h$tipo <- tipo_z[1]
+    h$n_sim <- sum(is.finite(z$yield_gain_kg_ha))
+    h
+  }) %>%
+  dplyr::bind_rows() %>%
+  dplyr::select(
+    cenario,
+    tipo,
+    n_sim,
+    cotton_price_kg,
+    treatment_cost_ha,
+    prob,
+    prob_pct,
+    net_return_median_ha,
+    net_return_mean_ha
+  )
+
+# Checagem: cada cenario deve ter exatamente
+# length(GRADE_PRECO_R_KG) * length(GRADE_CUSTO_R_HA) celulas.
+n_heat_esperado <- length(GRADE_PRECO_R_KG) * length(GRADE_CUSTO_R_HA)
+
+heat_check <- HEAT %>%
+  dplyr::count(cenario, name = "n_cells")
+
+if (any(heat_check$n_cells != n_heat_esperado)) {
+  print(heat_check)
+  stop("A grade dos heatmaps possui numero inesperado de celulas.")
+}
+
+# ------------------------------------------------------------------------------
+# Break-even adicional por preco
+# ------------------------------------------------------------------------------
+# Para cada preco e cenario, calcula o MAIOR custo adicional que ainda produz
+# determinada probabilidade minima de retorno positivo.
+
+BREAK_EVEN_COST <- HEAT %>%
+  dplyr::group_by(cenario, tipo, cotton_price_kg) %>%
+  dplyr::summarise(
+    custo_max_prob_50 = if (any(prob >= 0.50))
+      max(treatment_cost_ha[prob >= 0.50]) else NA_real_,
+    custo_max_prob_80 = if (any(prob >= 0.80))
+      max(treatment_cost_ha[prob >= 0.80]) else NA_real_,
+    custo_max_prob_90 = if (any(prob >= 0.90))
+      max(treatment_cost_ha[prob >= 0.90]) else NA_real_,
+    .groups = "drop"
+  )
+
+# ------------------------------------------------------------------------------
+# Salvar tabelas da grade
+# ------------------------------------------------------------------------------
+
+readr::write_csv(
+  HEAT,
+  file.path(SAIDA, "heatmap_preco_custo_probabilidade.csv")
+)
+
+readr::write_csv(
+  BREAK_EVEN_COST,
+  file.path(SAIDA, "break_even_custo_por_preco.csv")
+)
+
+# ------------------------------------------------------------------------------
+# Heatmap principal: probabilidade de retorno positivo
+# ------------------------------------------------------------------------------
+# Eixo X = preco de venda do algodao em R$/kg
+# Eixo Y = custo adicional do tratamento em R$/ha
+# Fill   = Pr(beneficio >= custo)
+
+fig_heat_prob <- ggplot2::ggplot(
+  HEAT,
+  ggplot2::aes(
+    x = cotton_price_kg,
+    y = treatment_cost_ha,
+    fill = prob
+  )
+) +
+  ggplot2::geom_tile() +
+  ggplot2::geom_contour(
+    ggplot2::aes(z = prob),
+    breaks = c(0.50, 0.80, 0.90),
+    colour = "white",
+    linewidth = 0.35,
+    alpha = 0.9
+  ) +
+  ggplot2::scale_fill_viridis_c(
+    option = "D",
+    direction = -1,
+    limits = c(0, 1),
+    labels = scales::label_percent(accuracy = 1)
+  ) +
+  ggplot2::facet_wrap(~ cenario, ncol = 3) +
+  ggplot2::labs(
+    x = "Preco do algodao (R$/kg)",
+    y = "Custo adicional do tratamento (R$/ha)",
+    fill = "Pr(beneficio >= custo)"
+  ) +
+  ggplot2::theme_bw(base_size = 12) +
+  ggplot2::theme(
+    panel.grid = ggplot2::element_blank(),
+    strip.text = ggplot2::element_text(face = "bold", size = 10),
+    legend.position = "bottom"
+  )
+
+# ------------------------------------------------------------------------------
+# Heatmap secundario: retorno liquido mediano
+# ------------------------------------------------------------------------------
+
+fig_heat_net <- ggplot2::ggplot(
+  HEAT,
+  ggplot2::aes(
+    x = cotton_price_kg,
+    y = treatment_cost_ha,
+    fill = net_return_median_ha
+  )
+) +
+  ggplot2::geom_tile() +
+  ggplot2::geom_contour(
+    ggplot2::aes(z = net_return_median_ha),
+    breaks = 0,
+    colour = "black",
+    linewidth = 0.45
+  ) +
+  ggplot2::scale_fill_viridis_c(
+    option = "C",
+    direction = 1
+  ) +
+  ggplot2::facet_wrap(~ cenario, ncol = 3) +
+  ggplot2::labs(
+    x = "Preco do algodao (R$/kg)",
+    y = "Custo adicional do tratamento (R$/ha)",
+    fill = "Retorno liquido\nmediano (R$/ha)"
+  ) +
+  ggplot2::theme_bw(base_size = 12) +
+  ggplot2::theme(
+    panel.grid = ggplot2::element_blank(),
+    strip.text = ggplot2::element_text(face = "bold", size = 10),
+    legend.position = "bottom"
+  )
+
+# ------------------------------------------------------------------------------
+# Opcional: heatmap com eixos discretos, mais parecido com seu script anterior
+# ------------------------------------------------------------------------------
+
+HEAT_DISCRETO <- HEAT %>%
+  dplyr::mutate(
+    preco_f = factor(cotton_price_kg, levels = GRADE_PRECO_R_KG),
+    custo_f = factor(treatment_cost_ha, levels = GRADE_CUSTO_R_HA)
+  )
+
+fig_heat_discreto <- ggplot2::ggplot(
+  HEAT_DISCRETO,
+  ggplot2::aes(
+    x = preco_f,
+    y = custo_f,
+    fill = prob
+  )
+) +
+  ggplot2::geom_tile(linewidth = 0.15, colour = "white") +
+  ggplot2::scale_fill_viridis_c(
+    option = "D",
+    direction = -1,
+    limits = c(0, 1),
+    labels = scales::label_percent(accuracy = 1)
+  ) +
+  ggplot2::facet_wrap(~ cenario, ncol = 3) +
+  ggplot2::labs(
+    x = "Preco do algodao (R$/kg)",
+    y = "Custo adicional do tratamento (R$/ha)",
+    fill = "Pr(beneficio >= custo)"
+  ) +
+  ggplot2::theme_bw(base_size = 11) +
+  ggplot2::theme(
+    panel.grid = ggplot2::element_blank(),
+    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, size = 7),
+    axis.text.y = ggplot2::element_text(size = 7),
+    strip.text = ggplot2::element_text(face = "bold", size = 9),
+    legend.position = "bottom"
+  )
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig4_heatmap_probabilidade_preco_custo.png"),
+  fig_heat_prob,
+  width = 12,
+  height = 8,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig5_heatmap_retorno_liquido_preco_custo.png"),
+  fig_heat_net,
+  width = 12,
+  height = 8,
+  dpi = 300
+)
+
+ggplot2::ggsave(
+  file.path(SAIDA, "Fig6_heatmap_probabilidade_discreto.png"),
+  fig_heat_discreto,
+  width = 13,
+  height = 8.5,
+  dpi = 300
+)
+
+print(fig_heat_prob)
+print(fig_heat_net)
+print(fig_heat_discreto)
+
+# ==============================================================================
+# 15. FINALIZACAO
+# ==============================================================================
+
+cat("\nArquivos gerados em:\n", normalizePath(SAIDA), "\n")
+print(list.files(SAIDA))
+
+cat("\nIMPORTANTE:\n")
+cat("1. severidade_final_pct foi usada como PROPORCAO 0-1, sem /100.\n")
+cat("2. Preco e custos atuais sao placeholders configuraveis.\n")
+cat("3. Confirme se alpha_damage deve ser a coluna alpha ou 100*DC.\n")
+cat("4. Confirme se DC = Slope/Intercept na sua parametrizacao final.\n")
+
+invisible(gc())
+
+```
+# (02) BREAK-EVEN
+```{r}
+pkgs <- c("dplyr","tidyr","ggplot2","readr","tibble","stringr","scales")
+miss <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly=TRUE)]
+if(length(miss)) stop("Install missing packages: ", paste(miss, collapse=", "))
+suppressPackageStartupMessages({library(dplyr);library(tidyr);library(ggplot2);library(readr);library(tibble);library(stringr);library(scales)})
+
+SEED <- 123L
+OUTPUT_DIR <- "output_break_even_usd"
+CURVES_FILE <- NULL
+COEFFICIENTS_FILE <- NULL
+CONTROL_NAME <- "Testemunha"
+COTTON_PRICE_MEAN_USD_KG <- 1.50
+COTTON_PRICE_SD_USD_KG <- 0.30
+PRODUCTION_COST_MEAN_USD_HA <- 1600
+PRODUCTION_COST_SD_USD_HA <- 200
+EFFICACY_COST_MEAN_USD_HA <- 60
+EFFICACY_COST_SD_USD_HA <- 6
+INOCULUM_50_COST_MEAN_USD_HA <- 40
+INOCULUM_50_COST_SD_USD_HA <- 4
+INOCULUM_75_COST_MEAN_USD_HA <- 60
+INOCULUM_75_COST_SD_USD_HA <- 6
+CALENDAR_COST_MEAN_USD_HA <- 90
+CALENDAR_COST_SD_USD_HA <- 9
+PRICE_GRID_USD_KG <- seq(0.75,2.50,0.05)
+COST_GRID_USD_HA <- seq(0,500,20)
+PROBABILITY_BREAKS <- c(-Inf,.2,.4,.6,.8,Inf)
+PROBABILITY_LABELS <- c("0-20%","20-40%","40-60%","60-80%","80-100%")
+PROBABILITY_COLORS <- c("#440154","#3B528B","#21918C","#5EC962","#FDE725")
+NET_BREAKS <- c(-Inf,-250,-100,0,100,250,Inf)
+NET_LABELS <- c("< -250","-250 to -100","-100 to 0","0 to 100","100 to 250","> 250")
+NET_COLORS <- c("#762A83","#AF8DC3","#E7D4E8","#D9F0D3","#7FBF7B","#1B7837")
+FILTER_INVALID_COEFFICIENTS <- FALSE
+set.seed(SEED);dir.create(OUTPUT_DIR,recursive=TRUE,showWarnings=FALSE)
+
+read_object <- function(path){if(is.null(path))return(NULL);if(!file.exists(path))stop("File not found: ",path);e<-tolower(tools::file_ext(path));if(e=="csv")return(read_csv(path,show_col_types=FALSE));if(e=="rds")return(readRDS(path));stop("Use .csv or .rds")}
+rlnorm_ms <- function(n,m,s){if(m<=0||s<0)stop("Invalid lognormal parameters");if(s==0)return(rep(m,n));v<-log1p((s/m)^2);rlnorm(n,log(m)-v/2,sqrt(v))}
+qv <- function(x,p)unname(quantile(x,p,na.rm=TRUE))
+norm_txt <- function(x)iconv(str_to_lower(trimws(as.character(x))),from="",to="ASCII//TRANSLIT")
+cost_group <- function(x){z<-norm_txt(x);dplyr::case_when(str_detect(z,"calend")~"calendar",str_detect(z,"inoculo|inoculum")&str_detect(z,"75")~"inoculum_75",str_detect(z,"inoculo|inoculum")&str_detect(z,"50")~"inoculum_50",str_detect(z,"efic|effic")~"efficacy",TRUE~"unclassified")}
+
+if(!exists("curves_s",inherits=TRUE))curves_s<-read_object(CURVES_FILE)
+if(!exists("coef_dc",inherits=TRUE))coef_dc<-read_object(COEFFICIENTS_FILE)
+if(is.null(curves_s)||is.null(coef_dc))stop("Load curves_s and coef_dc or set file paths")
+curves_s<-as.data.frame(curves_s);coef_dc<-as.data.frame(coef_dc)
+req_c<-c("id_sim","cenario","tipo","severidade_final_pct");if(length(setdiff(req_c,names(curves_s))))stop("Missing curves_s columns")
+req_d<-c("simulacao_id","Intercept","Slope","DC");if(length(setdiff(req_d,names(coef_dc))))stop("Missing coef_dc columns")
+
+curves0<-curves_s%>%dplyr::transmute(id_sim=as.integer(id_sim),scenario=as.character(cenario),scenario_type=as.character(tipo),severity_prop=as.numeric(severidade_final_pct),model=if("modelo"%in%names(curves_s))as.character(modelo)else NA_character_,y0=if("y0"%in%names(curves_s))as.numeric(y0)else NA_real_,r=if("r"%in%names(curves_s))as.numeric(r)else NA_real_,curve_alpha=if("alpha"%in%names(curves_s))as.numeric(alpha)else NA_real_)%>%dplyr::mutate(is_control=norm_txt(scenario)==norm_txt(CONTROL_NAME)|norm_txt(scenario_type)%in%c("testemunha","control"))
+if(anyNA(curves0$id_sim)||anyNA(curves0$severity_prop))stop("Missing IDs or severity")
+if(any(curves0$severity_prop<0|curves0$severity_prop>1))stop("Severity must be a 0-1 proportion")
+if(any((curves0%>%dplyr::count(id_sim,scenario))$n!=1))stop("Duplicated id_sim x scenario")
+
+coef0<-coef_dc%>%dplyr::transmute(id_sim=as.integer(simulacao_id),b0=as.numeric(Intercept),b1=as.numeric(Slope),DC=as.numeric(DC))
+coef0$alpha_damage<-if("alpha"%in%names(coef_dc))as.numeric(coef_dc$alpha)else 100*coef0$DC
+coef0<-coef0%>%dplyr::mutate(recalculated_DC=b1/b0,DC_difference=DC-recalculated_DC,valid=is.finite(b0)&is.finite(b1)&is.finite(DC)&is.finite(alpha_damage)&b0>0&b1<0&alpha_damage<0)
+if(anyDuplicated(coef0$id_sim))stop("Duplicated coefficient IDs")
+if(FILTER_INVALID_COEFFICIENTS){ids<-coef0$id_sim[coef0$valid];coef0<-dplyr::filter(coef0,valid);curves0<-dplyr::filter(curves0,id_sim%in%ids)}
+
+control<-curves0%>%dplyr::filter(is_control)%>%dplyr::transmute(id_sim,untreated_severity_prop=severity_prop)
+treatments<-curves0%>%dplyr::filter(!is_control)%>%dplyr::transmute(id_sim,scenario,scenario_type,model,y0,r,curve_alpha,treated_severity_prop=severity_prop)
+if(anyDuplicated(control$id_sim))stop("Multiple controls per id_sim")
+if(!setequal(control$id_sim,coef0$id_sim))stop("Control and coefficient IDs do not match")
+if(any((treatments%>%dplyr::count(scenario))$n!=nrow(control)))stop("Incomplete treatment scenarios")
+base<-treatments%>%dplyr::left_join(control,by="id_sim")%>%dplyr::left_join(dplyr::select(coef0,-valid),by="id_sim")
+if(nrow(base)!=nrow(control)*dplyr::n_distinct(treatments$scenario))stop("Unexpected join size")
+
+set.seed(SEED+1000L)
+market<-tibble(id_sim=control$id_sim,cotton_price_usd_kg=rlnorm_ms(nrow(control),COTTON_PRICE_MEAN_USD_KG,COTTON_PRICE_SD_USD_KG),production_cost_usd_ha=rlnorm_ms(nrow(control),PRODUCTION_COST_MEAN_USD_HA,PRODUCTION_COST_SD_USD_HA))
+params<-treatments%>%dplyr::distinct(scenario)%>%dplyr::mutate(cost_group=cost_group(scenario),cost_mean=dplyr::case_when(cost_group=="efficacy"~EFFICACY_COST_MEAN_USD_HA,cost_group=="inoculum_50"~INOCULUM_50_COST_MEAN_USD_HA,cost_group=="inoculum_75"~INOCULUM_75_COST_MEAN_USD_HA,cost_group=="calendar"~CALENDAR_COST_MEAN_USD_HA,TRUE~NA_real_),cost_sd=dplyr::case_when(cost_group=="efficacy"~EFFICACY_COST_SD_USD_HA,cost_group=="inoculum_50"~INOCULUM_50_COST_SD_USD_HA,cost_group=="inoculum_75"~INOCULUM_75_COST_SD_USD_HA,cost_group=="calendar"~CALENDAR_COST_SD_USD_HA,TRUE~NA_real_))
+if(anyNA(params$cost_mean))stop("Unclassified scenario cost")
+set.seed(SEED+2000L)
+costs<-treatments%>%dplyr::distinct(id_sim,scenario)%>%dplyr::left_join(params,by="scenario")%>%dplyr::group_by(scenario)%>%dplyr::mutate(treatment_cost_usd_ha=rlnorm_ms(dplyr::n(),first(cost_mean),first(cost_sd)))%>%dplyr::ungroup()%>%dplyr::select(id_sim,scenario,cost_group,treatment_cost_usd_ha)
+
+economic_simulation<-base%>%dplyr::left_join(market,by="id_sim")%>%dplyr::left_join(costs,by=c("id_sim","scenario"))%>%dplyr::mutate(untreated_yield_kg_ha=b0*(1+alpha_damage*untreated_severity_prop),treated_yield_kg_ha=b0*(1+alpha_damage*treated_severity_prop),yield_gain_kg_ha=treated_yield_kg_ha-untreated_yield_kg_ha,yield_gain_percent=dplyr::if_else(untreated_yield_kg_ha>0,100*yield_gain_kg_ha/untreated_yield_kg_ha,NA_real_),severity_reduction_pp=100*(untreated_severity_prop-treated_severity_prop),severity_reduction_percent=dplyr::if_else(untreated_severity_prop>0,100*(1-treated_severity_prop/untreated_severity_prop),NA_real_),gross_benefit_usd_ha=yield_gain_kg_ha*cotton_price_usd_kg,net_return_usd_ha=gross_benefit_usd_ha-treatment_cost_usd_ha,profitable=as.integer(net_return_usd_ha>=0),benefit_cost_ratio=dplyr::if_else(treatment_cost_usd_ha>0,gross_benefit_usd_ha/treatment_cost_usd_ha,NA_real_),break_even_yield_kg_ha=treatment_cost_usd_ha/cotton_price_usd_kg,break_even_price_usd_kg=dplyr::if_else(yield_gain_kg_ha>0,treatment_cost_usd_ha/yield_gain_kg_ha,NA_real_),control_margin_usd_ha=untreated_yield_kg_ha*cotton_price_usd_kg-production_cost_usd_ha,treated_margin_usd_ha=treated_yield_kg_ha*cotton_price_usd_kg-production_cost_usd_ha-treatment_cost_usd_ha,margin_difference_usd_ha=treated_margin_usd_ha-control_margin_usd_ha)
+
+economic_summary<-economic_simulation%>%dplyr::group_by(scenario,scenario_type,cost_group)%>%dplyr::summarise(n=dplyr::n(),untreated_severity_median=median(untreated_severity_prop),treated_severity_median=median(treated_severity_prop),median_severity_reduction_percent=median(severity_reduction_percent,na.rm=TRUE),median_untreated_yield_kg_ha=median(untreated_yield_kg_ha,na.rm=TRUE),median_treated_yield_kg_ha=median(treated_yield_kg_ha,na.rm=TRUE),median_yield_gain_kg_ha=median(yield_gain_kg_ha,na.rm=TRUE),yield_gain_q025_kg_ha=qv(yield_gain_kg_ha,.025),yield_gain_q975_kg_ha=qv(yield_gain_kg_ha,.975),median_cotton_price_usd_kg=median(cotton_price_usd_kg),median_production_cost_usd_ha=median(production_cost_usd_ha),median_treatment_cost_usd_ha=median(treatment_cost_usd_ha),median_gross_benefit_usd_ha=median(gross_benefit_usd_ha),median_net_return_usd_ha=median(net_return_usd_ha),net_return_q025_usd_ha=qv(net_return_usd_ha,.025),net_return_q975_usd_ha=qv(net_return_usd_ha,.975),probability_positive_return=mean(profitable),probability_positive_return_pct=100*mean(profitable),median_benefit_cost_ratio=median(benefit_cost_ratio,na.rm=TRUE),median_break_even_price_usd_kg=median(break_even_price_usd_kg,na.rm=TRUE),.groups="drop")
+diagnostic<-economic_simulation%>%dplyr::summarise(n_rows=dplyr::n(),n_scenarios=dplyr::n_distinct(scenario),n_simulations=dplyr::n_distinct(id_sim),invalid_untreated_yield=sum(!is.finite(untreated_yield_kg_ha)|untreated_yield_kg_ha<=0),invalid_treated_yield=sum(!is.finite(treated_yield_kg_ha)|treated_yield_kg_ha<=0),negative_yield_gain=sum(yield_gain_kg_ha<0,na.rm=TRUE))
+
+write_csv(economic_simulation,file.path(OUTPUT_DIR,"economic_simulation_complete.csv"));write_csv(economic_summary,file.path(OUTPUT_DIR,"economic_summary_by_scenario.csv"));write_csv(diagnostic,file.path(OUTPUT_DIR,"economic_simulation_diagnostic.csv"));write_csv(params,file.path(OUTPUT_DIR,"scenario_cost_parameters.csv"))
+
+heat_fun<-function(x){g<-x$yield_gain_kg_ha[is.finite(x$yield_gain_kg_ha)];dplyr::bind_rows(lapply(PRICE_GRID_USD_KG,function(p){b<-g*p;tibble(cotton_price_usd_kg=p,treatment_cost_usd_ha=COST_GRID_USD_HA,probability=vapply(COST_GRID_USD_HA,function(c)mean(b>=c),numeric(1)),median_net_return_usd_ha=vapply(COST_GRID_USD_HA,function(c)median(b-c),numeric(1))) }))}
+HEAT<-economic_simulation%>%dplyr::group_split(scenario)%>%lapply(function(x){h<-heat_fun(x);h$scenario<-unique(x$scenario);h$scenario_type<-unique(x$scenario_type)[1];h$n_sim<-sum(is.finite(x$yield_gain_kg_ha));h})%>%dplyr::bind_rows()%>%dplyr::mutate(probability_pct=100*probability,probability_class=cut(probability,PROBABILITY_BREAKS,PROBABILITY_LABELS,include.lowest=TRUE),net_return_class=cut(median_net_return_usd_ha,NET_BREAKS,NET_LABELS,include.lowest=TRUE),price_factor=factor(cotton_price_usd_kg,PRICE_GRID_USD_KG),cost_factor=factor(treatment_cost_usd_ha,COST_GRID_USD_HA))
+BREAK_EVEN_COST<-HEAT%>%dplyr::group_by(scenario,scenario_type,cotton_price_usd_kg)%>%dplyr::summarise(maximum_cost_probability_50_usd_ha=if(any(probability>=.5))max(treatment_cost_usd_ha[probability>=.5])else NA_real_,maximum_cost_probability_80_usd_ha=if(any(probability>=.8))max(treatment_cost_usd_ha[probability>=.8])else NA_real_,maximum_cost_probability_90_usd_ha=if(any(probability>=.9))max(treatment_cost_usd_ha[probability>=.9])else NA_real_,.groups="drop")
+write_csv(HEAT,file.path(OUTPUT_DIR,"heatmap_price_cost_probability.csv"));write_csv(BREAK_EVEN_COST,file.path(OUTPUT_DIR,"break_even_cost_by_price.csv"))
+
+th<-theme_bw(base_size=11)+theme(panel.grid=element_blank(),axis.text.x=element_text(angle=45,hjust=1,size=7),axis.text.y=element_text(size=7),strip.text=element_text(face="bold",size=9),legend.position="bottom")
+fig_heat_probability<-ggplot(HEAT,aes(price_factor,cost_factor,fill=probability_class))+geom_tile(linewidth=.15,color="white")+scale_fill_manual(values=setNames(PROBABILITY_COLORS,PROBABILITY_LABELS),drop=FALSE)+facet_wrap(~scenario,ncol=3)+labs(x="Cotton price (US$/kg)",y="Treatment cost (US$/ha)",fill="Pr(benefit >= cost)")+th
+fig_heat_net_return<-ggplot(HEAT,aes(price_factor,cost_factor,fill=net_return_class))+geom_tile(linewidth=.15,color="white")+scale_fill_manual(values=setNames(NET_COLORS,NET_LABELS),drop=FALSE)+facet_wrap(~scenario,ncol=3)+labs(x="Cotton price (US$/kg)",y="Treatment cost (US$/ha)",fill="Median net return
+(US$/ha)")+th
+fig_probability<-ggplot(economic_summary,aes(reorder(scenario,probability_positive_return_pct),probability_positive_return_pct))+geom_col(fill="#355070")+coord_flip()+labs(x=NULL,y="Probability of positive return (%)")+theme_bw(base_size=12)
+fig_return<-ggplot(economic_simulation,aes(scenario,net_return_usd_ha))+geom_hline(yintercept=0,linetype=2,color="#B2182B")+geom_boxplot(outlier.shape=NA,fill="grey85")+coord_flip()+labs(x=NULL,y="Incremental net return (US$/ha)")+theme_bw(base_size=12)
+fig_gain<-ggplot(economic_simulation,aes(scenario,yield_gain_kg_ha))+geom_hline(yintercept=0,linetype=2)+geom_boxplot(outlier.shape=NA,fill="#B8C0D9")+coord_flip()+labs(x=NULL,y="Yield gain (kg/ha)")+theme_bw(base_size=12)
+
+ggsave(file.path(OUTPUT_DIR,"Fig1_probability_positive_return.png"),fig_probability,width=9,height=5.5,dpi=300);ggsave(file.path(OUTPUT_DIR,"Fig2_net_return_by_scenario.png"),fig_return,width=9,height=5.5,dpi=300);ggsave(file.path(OUTPUT_DIR,"Fig3_yield_gain_by_scenario.png"),fig_gain,width=9,height=5.5,dpi=300);ggsave(file.path(OUTPUT_DIR,"Fig4_discrete_probability_heatmap.png"),fig_heat_probability,width=13,height=8.5,dpi=300);ggsave(file.path(OUTPUT_DIR,"Fig5_discrete_net_return_heatmap.png"),fig_heat_net_return,width=13,height=8.5,dpi=300)
+print(fig_probability);print(fig_return);print(fig_gain);print(fig_heat_probability);print(fig_heat_net_return);print(diagnostic);print(economic_summary,n=Inf,width=Inf);print(list.files(OUTPUT_DIR));invisible(gc())
 
 ```
 
-## Break-even (management)
-
 ```{r}
-library(dplyr)
+unique(economic_simulation$scenario)
 
-set.seed(456)
-
-n_sim <- 10000L
-
-# ============================================================================
-# 1. SORTEAR OS INDICES
-# ============================================================================
-
-indice_sorteado <- sample(
-  simulacao_indice$indice_intensidade,
-  size = n_sim,
-  replace = TRUE
-)
-
-
-# ============================================================================
-# 2. SORTEAR OS PARES INTERCEPTO-SLOPE
-# ============================================================================
-
-pos_coef <- sample(
-  seq_len(nrow(coeficientes_simulados)),
-  size = n_sim,
-  replace = TRUE
-)
-
-
-# ============================================================================
-# 3. GERAR CUSTO, PRECO E EFICACIA
-# ============================================================================
-
-simulacao_economica <- data.frame(
-  simulacao_id = seq_len(n_sim),
-
-  Intercept =
-    coeficientes_simulados$Intercept[pos_coef],
-
-  Slope =
-    coeficientes_simulados$Slope[pos_coef],
-
-  # Índice sem intervenção
-  sn_res = indice_sorteado,
-
-  # Eficácia proporcional do controle
-  lambda = runif(
-    n_sim,
-    min = 0.40,
-    max = 0.80
-  ),
-
-  # Exemplo de custo entre 60 e 180
-  C = runif(
-    n_sim,
-    min = 60,
-    max = 180
-  ),
-
-  # Substitua pela unidade correta do preço
-  soy_price = 0.40
-)
+summary(economic_simulation$b1)
+economic_simulation |>
+  filter(b0 > 4000) |> 
+  filter(!scenario == "Calendário (7/21/35 d; ef. 70%; residual 14 d)") |> 
+  ggplot(aes(yield_gain_kg_ha))+
+  geom_histogram(bins = 12, color = "white", fill = "orange2")+
+  facet_wrap(~scenario,ncol = 3)+
+  theme_bw()+
+  labs(x = "Yield protection (kg ha)", y = "Frequency")
 ```
+

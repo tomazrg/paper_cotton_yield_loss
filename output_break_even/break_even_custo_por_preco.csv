@@ -1,0 +1,176 @@
+cenario,tipo,cotton_price_kg,custo_max_prob_50,custo_max_prob_80,custo_max_prob_90
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,2,500,250,150
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,2.25,550,300,200
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,2.5,650,350,200
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,2.75,700,400,250
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,3,750,400,250
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,3.25,850,450,300
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,3.5,900,500,300
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,3.75,950,500,300
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,4,1000,550,350
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,4.25,1100,600,350
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,4.5,1150,650,400
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,4.75,1200,650,400
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,5,1200,700,450
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,5.25,1200,750,450
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,5.5,1200,800,500
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,5.75,1200,800,500
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,6,1200,850,550
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,6.25,1200,900,550
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,6.5,1200,950,600
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,6.75,1200,950,600
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,7,1200,1000,650
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,7.25,1200,1050,650
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,7.5,1200,1050,650
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,7.75,1200,1100,700
+Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,8,1200,1150,700
+Eficácia 30% (r),reducao_r,2,900,500,300
+Eficácia 30% (r),reducao_r,2.25,1000,550,350
+Eficácia 30% (r),reducao_r,2.5,1100,600,400
+Eficácia 30% (r),reducao_r,2.75,1200,650,400
+Eficácia 30% (r),reducao_r,3,1200,750,450
+Eficácia 30% (r),reducao_r,3.25,1200,800,500
+Eficácia 30% (r),reducao_r,3.5,1200,850,550
+Eficácia 30% (r),reducao_r,3.75,1200,900,600
+Eficácia 30% (r),reducao_r,4,1200,1000,600
+Eficácia 30% (r),reducao_r,4.25,1200,1050,650
+Eficácia 30% (r),reducao_r,4.5,1200,1100,700
+Eficácia 30% (r),reducao_r,4.75,1200,1200,750
+Eficácia 30% (r),reducao_r,5,1200,1200,800
+Eficácia 30% (r),reducao_r,5.25,1200,1200,800
+Eficácia 30% (r),reducao_r,5.5,1200,1200,850
+Eficácia 30% (r),reducao_r,5.75,1200,1200,900
+Eficácia 30% (r),reducao_r,6,1200,1200,950
+Eficácia 30% (r),reducao_r,6.25,1200,1200,1000
+Eficácia 30% (r),reducao_r,6.5,1200,1200,1000
+Eficácia 30% (r),reducao_r,6.75,1200,1200,1050
+Eficácia 30% (r),reducao_r,7,1200,1200,1100
+Eficácia 30% (r),reducao_r,7.25,1200,1200,1150
+Eficácia 30% (r),reducao_r,7.5,1200,1200,1200
+Eficácia 30% (r),reducao_r,7.75,1200,1200,1200
+Eficácia 30% (r),reducao_r,8,1200,1200,1200
+Eficácia 50% (r),reducao_r,2,1200,750,450
+Eficácia 50% (r),reducao_r,2.25,1200,850,550
+Eficácia 50% (r),reducao_r,2.5,1200,950,600
+Eficácia 50% (r),reducao_r,2.75,1200,1050,650
+Eficácia 50% (r),reducao_r,3,1200,1150,700
+Eficácia 50% (r),reducao_r,3.25,1200,1200,750
+Eficácia 50% (r),reducao_r,3.5,1200,1200,850
+Eficácia 50% (r),reducao_r,3.75,1200,1200,900
+Eficácia 50% (r),reducao_r,4,1200,1200,950
+Eficácia 50% (r),reducao_r,4.25,1200,1200,1000
+Eficácia 50% (r),reducao_r,4.5,1200,1200,1100
+Eficácia 50% (r),reducao_r,4.75,1200,1200,1150
+Eficácia 50% (r),reducao_r,5,1200,1200,1200
+Eficácia 50% (r),reducao_r,5.25,1200,1200,1200
+Eficácia 50% (r),reducao_r,5.5,1200,1200,1200
+Eficácia 50% (r),reducao_r,5.75,1200,1200,1200
+Eficácia 50% (r),reducao_r,6,1200,1200,1200
+Eficácia 50% (r),reducao_r,6.25,1200,1200,1200
+Eficácia 50% (r),reducao_r,6.5,1200,1200,1200
+Eficácia 50% (r),reducao_r,6.75,1200,1200,1200
+Eficácia 50% (r),reducao_r,7,1200,1200,1200
+Eficácia 50% (r),reducao_r,7.25,1200,1200,1200
+Eficácia 50% (r),reducao_r,7.5,1200,1200,1200
+Eficácia 50% (r),reducao_r,7.75,1200,1200,1200
+Eficácia 50% (r),reducao_r,8,1200,1200,1200
+Eficácia 70% (r),reducao_r,2,1200,900,600
+Eficácia 70% (r),reducao_r,2.25,1200,1050,650
+Eficácia 70% (r),reducao_r,2.5,1200,1150,750
+Eficácia 70% (r),reducao_r,2.75,1200,1200,800
+Eficácia 70% (r),reducao_r,3,1200,1200,900
+Eficácia 70% (r),reducao_r,3.25,1200,1200,950
+Eficácia 70% (r),reducao_r,3.5,1200,1200,1050
+Eficácia 70% (r),reducao_r,3.75,1200,1200,1100
+Eficácia 70% (r),reducao_r,4,1200,1200,1200
+Eficácia 70% (r),reducao_r,4.25,1200,1200,1200
+Eficácia 70% (r),reducao_r,4.5,1200,1200,1200
+Eficácia 70% (r),reducao_r,4.75,1200,1200,1200
+Eficácia 70% (r),reducao_r,5,1200,1200,1200
+Eficácia 70% (r),reducao_r,5.25,1200,1200,1200
+Eficácia 70% (r),reducao_r,5.5,1200,1200,1200
+Eficácia 70% (r),reducao_r,5.75,1200,1200,1200
+Eficácia 70% (r),reducao_r,6,1200,1200,1200
+Eficácia 70% (r),reducao_r,6.25,1200,1200,1200
+Eficácia 70% (r),reducao_r,6.5,1200,1200,1200
+Eficácia 70% (r),reducao_r,6.75,1200,1200,1200
+Eficácia 70% (r),reducao_r,7,1200,1200,1200
+Eficácia 70% (r),reducao_r,7.25,1200,1200,1200
+Eficácia 70% (r),reducao_r,7.5,1200,1200,1200
+Eficácia 70% (r),reducao_r,7.75,1200,1200,1200
+Eficácia 70% (r),reducao_r,8,1200,1200,1200
+Eficácia 90% (r),reducao_r,2,1200,1000,650
+Eficácia 90% (r),reducao_r,2.25,1200,1150,700
+Eficácia 90% (r),reducao_r,2.5,1200,1200,800
+Eficácia 90% (r),reducao_r,2.75,1200,1200,900
+Eficácia 90% (r),reducao_r,3,1200,1200,950
+Eficácia 90% (r),reducao_r,3.25,1200,1200,1050
+Eficácia 90% (r),reducao_r,3.5,1200,1200,1150
+Eficácia 90% (r),reducao_r,3.75,1200,1200,1200
+Eficácia 90% (r),reducao_r,4,1200,1200,1200
+Eficácia 90% (r),reducao_r,4.25,1200,1200,1200
+Eficácia 90% (r),reducao_r,4.5,1200,1200,1200
+Eficácia 90% (r),reducao_r,4.75,1200,1200,1200
+Eficácia 90% (r),reducao_r,5,1200,1200,1200
+Eficácia 90% (r),reducao_r,5.25,1200,1200,1200
+Eficácia 90% (r),reducao_r,5.5,1200,1200,1200
+Eficácia 90% (r),reducao_r,5.75,1200,1200,1200
+Eficácia 90% (r),reducao_r,6,1200,1200,1200
+Eficácia 90% (r),reducao_r,6.25,1200,1200,1200
+Eficácia 90% (r),reducao_r,6.5,1200,1200,1200
+Eficácia 90% (r),reducao_r,6.75,1200,1200,1200
+Eficácia 90% (r),reducao_r,7,1200,1200,1200
+Eficácia 90% (r),reducao_r,7.25,1200,1200,1200
+Eficácia 90% (r),reducao_r,7.5,1200,1200,1200
+Eficácia 90% (r),reducao_r,7.75,1200,1200,1200
+Eficácia 90% (r),reducao_r,8,1200,1200,1200
+Inóculo −50%,reducao_inoculo,2,250,100,50
+Inóculo −50%,reducao_inoculo,2.25,250,150,100
+Inóculo −50%,reducao_inoculo,2.5,300,150,100
+Inóculo −50%,reducao_inoculo,2.75,350,150,100
+Inóculo −50%,reducao_inoculo,3,350,200,100
+Inóculo −50%,reducao_inoculo,3.25,400,200,100
+Inóculo −50%,reducao_inoculo,3.5,400,250,150
+Inóculo −50%,reducao_inoculo,3.75,450,250,150
+Inóculo −50%,reducao_inoculo,4,500,250,150
+Inóculo −50%,reducao_inoculo,4.25,500,300,150
+Inóculo −50%,reducao_inoculo,4.5,550,300,200
+Inóculo −50%,reducao_inoculo,4.75,600,300,200
+Inóculo −50%,reducao_inoculo,5,600,350,200
+Inóculo −50%,reducao_inoculo,5.25,650,350,200
+Inóculo −50%,reducao_inoculo,5.5,700,350,250
+Inóculo −50%,reducao_inoculo,5.75,700,400,250
+Inóculo −50%,reducao_inoculo,6,750,400,250
+Inóculo −50%,reducao_inoculo,6.25,750,400,250
+Inóculo −50%,reducao_inoculo,6.5,800,450,250
+Inóculo −50%,reducao_inoculo,6.75,850,450,300
+Inóculo −50%,reducao_inoculo,7,850,500,300
+Inóculo −50%,reducao_inoculo,7.25,900,500,300
+Inóculo −50%,reducao_inoculo,7.5,950,500,300
+Inóculo −50%,reducao_inoculo,7.75,950,550,350
+Inóculo −50%,reducao_inoculo,8,1000,550,350
+Inóculo −75%,reducao_inoculo,2,450,250,150
+Inóculo −75%,reducao_inoculo,2.25,500,300,150
+Inóculo −75%,reducao_inoculo,2.5,550,300,200
+Inóculo −75%,reducao_inoculo,2.75,650,350,200
+Inóculo −75%,reducao_inoculo,3,700,400,250
+Inóculo −75%,reducao_inoculo,3.25,750,400,250
+Inóculo −75%,reducao_inoculo,3.5,800,450,250
+Inóculo −75%,reducao_inoculo,3.75,850,500,300
+Inóculo −75%,reducao_inoculo,4,950,500,300
+Inóculo −75%,reducao_inoculo,4.25,1000,550,350
+Inóculo −75%,reducao_inoculo,4.5,1050,600,350
+Inóculo −75%,reducao_inoculo,4.75,1100,600,400
+Inóculo −75%,reducao_inoculo,5,1150,650,400
+Inóculo −75%,reducao_inoculo,5.25,1200,700,400
+Inóculo −75%,reducao_inoculo,5.5,1200,700,450
+Inóculo −75%,reducao_inoculo,5.75,1200,750,450
+Inóculo −75%,reducao_inoculo,6,1200,800,500
+Inóculo −75%,reducao_inoculo,6.25,1200,800,500
+Inóculo −75%,reducao_inoculo,6.5,1200,850,550
+Inóculo −75%,reducao_inoculo,6.75,1200,900,550
+Inóculo −75%,reducao_inoculo,7,1200,900,550
+Inóculo −75%,reducao_inoculo,7.25,1200,950,600
+Inóculo −75%,reducao_inoculo,7.5,1200,1000,600
+Inóculo −75%,reducao_inoculo,7.75,1200,1000,650
+Inóculo −75%,reducao_inoculo,8,1200,1050,650

@@ -1,0 +1,69 @@
+---
+title: ""
+message: false
+warning: false
+---
+
+```{r}
+library(dplyr)
+
+set.seed(456)
+
+n_sim <- 10000L
+
+# ============================================================================
+# 1. SORTEAR OS INDICES
+# ============================================================================
+
+indice_sorteado <- sample(
+  simulacao_indice$indice_intensidade,
+  size = n_sim,
+  replace = TRUE
+)
+
+
+# ============================================================================
+# 2. SORTEAR OS PARES INTERCEPTO-SLOPE
+# ============================================================================
+
+pos_coef <- sample(
+  seq_len(nrow(coeficientes_simulados)),
+  size = n_sim,
+  replace = TRUE
+)
+
+
+# ============================================================================
+# 3. GERAR CUSTO, PRECO E EFICACIA
+# ============================================================================
+
+simulacao_economica <- data.frame(
+  simulacao_id = seq_len(n_sim),
+
+  Intercept =
+    coeficientes_simulados$Intercept[pos_coef],
+
+  Slope =
+    coeficientes_simulados$Slope[pos_coef],
+
+  # Índice sem intervenção
+  sn_res = indice_sorteado,
+
+  # Eficácia proporcional do controle
+  lambda = runif(
+    n_sim,
+    min = 0.40,
+    max = 0.80
+  ),
+
+  # Exemplo de custo entre 60 e 180
+  C = runif(
+    n_sim,
+    min = 60,
+    max = 180
+  ),
+
+  # Substitua pela unidade correta do preço
+  soy_price = 0.40
+)
+```

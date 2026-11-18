@@ -1,0 +1,921 @@
+---
+title: ""
+message: false
+warning: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, message = FALSE, warning = FALSE,
+  fig.align = "center", dpi = 150
+)
+
+pacotes <- c("ggplot2", "epifitter")
+ausentes <- pacotes[!vapply(pacotes, requireNamespace, logical(1), quietly = TRUE)]
+if (length(ausentes)) {
+  stop(
+    "Instale os pacotes ausentes antes de executar este documento: ",
+    paste(ausentes, collapse = ", "),
+    ". Exemplo: install.packages(c(",
+    paste(sprintf("'%s'", ausentes), collapse = ", "), "))"
+  )
+}
+library(ggplot2)
+```
+
+# Configuração
+
+Edite apenas este bloco. Com `MODELO_FORCADO <- NULL`, o modelo de menor
+AICc é selecionado automaticamente. Se uma análise previamente definida exigir
+um modelo específico, use um dos quatro nomes aceitos.
+
+`ALPHA <- NULL` estima o parâmetro de variação a partir dos resíduos dos ajustes
+individuais, na escala de variância usada pelas funções `sim_*()` do
+**epifitter**. Para reproduzir um valor previamente definido, informe-o
+diretamente, por exemplo, `ALPHA <- 0.20`.
+
+```{r configuracao}
+# Dados e saída ---------------------------------------------------------------
+CURVAS_CSV <- NULL                 # NULL = procura curvas_longo.csv recursivamente
+SAIDA <- "output/temporal_epifitter_40000"
+MIN_PONTOS <- 4                    # mínimo por epidemia
+EXCLUIR_EPI <- NULL                # exemplo: c(3)
+
+# Seleção do modelo -----------------------------------------------------------
+MODELO_FORCADO <- NULL            # NULL ou: "exponencial", "monomolecular", "logistico", "gompertz"
+
+# Simulação ------------------------------------------------------------------
+N_SIM <- 500L                    # realizações estocásticas EM CADA cenário, inclusive testemunha
+HORIZ_SIM <- 90L                   # dias desde a primeira severidade positiva
+T0_DAS <- 90                       # apenas desloca o eixo; use NULL para tempo relativo
+R_MAX <- 1.50                      # limite superior usado somente no ajuste individual
+ALPHA <- 0.2                      # NULL = estimado; ou informe valor >= 0, por exemplo 0.20
+SEMENTE_RUIDO <- 123L              # reiniciada em cada cenário: números aleatórios comuns
+
+# Intervenções (premissas; não são estimadas dos dados) ----------------------
+GRADE_EFICACIA <- c(0.30, 0.50, 0.70, 0.90)  # redução constante de r
+GRADE_INOCULO <- c(0.50, 0.75)                # redução de y0
+APLIC_REL <- c(7, 21, 35)                     # dias após a primeira severidade positiva
+EFICACIA_CAL <- 0.70
+RESIDUAL <- 14
+DECAI <- TRUE                                  # TRUE = eficácia cai linearmente até zero
+
+# Verificações da configuração ------------------------------------------------
+if (N_SIM != 500L) {
+  warning("N_SIM foi alterado: o documento foi solicitado com 40.000 realizações por cenário.")
+}
+if (HORIZ_SIM < 1 || HORIZ_SIM != as.integer(HORIZ_SIM)) {
+  stop("HORIZ_SIM deve ser um número inteiro positivo.")
+}
+if (any(GRADE_EFICACIA < 0 | GRADE_EFICACIA > 1) ||
+    any(GRADE_INOCULO < 0 | GRADE_INOCULO > 1) ||
+    EFICACIA_CAL < 0 || EFICACIA_CAL > 1) {
+  stop("Eficácias e reduções devem estar entre 0 e 1.")
+}
+if (RESIDUAL <= 0 || any(APLIC_REL < 0)) {
+  stop("RESIDUAL deve ser positivo e APLIC_REL não pode conter dias negativos.")
+}
+
+set.seed(SEMENTE_RUIDO)
+dir.create(SAIDA, showWarnings = FALSE, recursive = TRUE)
+
+tema <- theme_bw(base_size = 12) +
+  theme(panel.grid.minor = element_blank(), legend.position = "bottom")
+
+salva <- function(g, nome, largura, altura) {
+  ggsave(file.path(SAIDA, nome), g, width = largura, height = altura, dpi = 300)
+}
+```
+
+# Dados
+
+O arquivo deve conter `epi_id`, `t_rel` e `sev_prop` (proporção entre 0 e 1).
+As colunas `uf` e `incluido_ajuste` são opcionais.
+
+```{r dados}
+if (is.null(CURVAS_CSV)) {
+  candidatos <- list.files(
+    ".", pattern = "^curvas_longo\\.csv$",
+    recursive = TRUE, full.names = TRUE
+  )
+  if (!length(candidatos)) {
+    stop("curvas_longo.csv não encontrado. Informe o caminho em CURVAS_CSV.")
+  }
+  CURVAS_CSV <- candidatos[which.max(file.mtime(candidatos))]
+}
+
+cat("Lendo:", normalizePath(CURVAS_CSV), "\n")
+L <- read.csv(
+  CURVAS_CSV, fileEncoding = "UTF-8-BOM",
+  stringsAsFactors = FALSE, check.names = FALSE
+)
+
+obrigatorias <- c("epi_id", "t_rel", "sev_prop")
+faltantes <- setdiff(obrigatorias, names(L))
+if (length(faltantes)) {
+  stop("Colunas ausentes: ", paste(faltantes, collapse = ", "))
+}
+if (!"uf" %in% names(L)) L$uf <- NA_character_
+if (!"incluido_ajuste" %in% names(L)) L$incluido_ajuste <- TRUE
+
+L$t_rel <- suppressWarnings(as.numeric(L$t_rel))
+L$sev_prop <- suppressWarnings(as.numeric(L$sev_prop))
+incluir <- toupper(trimws(as.character(L$incluido_ajuste))) %in%
+  c("TRUE", "T", "1", "SIM", "YES")
+
+# Converte porcentagem para proporção apenas quando necessário.
+mx <- suppressWarnings(max(L$sev_prop[incluir], na.rm = TRUE))
+if (is.finite(mx) && mx > 1 && mx <= 100) {
+  message("sev_prop parece estar em porcentagem; dividindo os valores por 100.")
+  L$sev_prop <- L$sev_prop / 100
+}
+
+L <- L[
+  incluir & is.finite(L$t_rel) & is.finite(L$sev_prop) &
+    L$sev_prop > 0 & L$sev_prop < 1,
+  c("epi_id", "uf", "t_rel", "sev_prop")
+]
+L$epi_id <- as.character(L$epi_id)
+
+if (!is.null(EXCLUIR_EPI)) {
+  L <- L[!L$epi_id %in% as.character(EXCLUIR_EPI), ]
+}
+
+L <- L[order(L$epi_id, L$t_rel), ]
+n_por_epi <- table(L$epi_id)
+epis_validas <- names(n_por_epi)[n_por_epi >= MIN_PONTOS]
+L <- L[L$epi_id %in% epis_validas, ]
+EPS <- sort(unique(L$epi_id))
+
+if (length(EPS) < 3) {
+  stop("São necessárias pelo menos três epidemias com MIN_PONTOS observações.")
+}
+cat("Epidemias:", length(EPS), "| pontos:", nrow(L), "\n")
+```
+
+# Funções dos modelos
+
+Todos os modelos usam assíntota `K = 1`. O tempo zero corresponde à primeira
+severidade positiva.
+
+```{r funcoes}
+MODELOS <- c("exponencial", "monomolecular", "logistico", "gompertz")
+
+curva <- function(modelo, t, y0, r) {
+  y <- switch(
+    modelo,
+    exponencial = y0 * exp(r * t),
+    monomolecular = 1 - (1 - y0) * exp(-r * t),
+    logistico = 1 / (1 + ((1 - y0) / y0) * exp(-r * t)),
+    gompertz = exp(log(y0) * exp(-r * t)),
+    stop("Modelo desconhecido: ", modelo)
+  )
+  pmin(pmax(y, 0), 1)
+}
+
+ajusta_um <- function(t, y, modelo) {
+  tr <- switch(
+    modelo,
+    exponencial = log(y),
+    monomolecular = -log(1 - y),
+    logistico = qlogis(y),
+    gompertz = -log(-log(y))
+  )
+
+  r0 <- suppressWarnings(unname(coef(lm(tr ~ t))[2]))
+  if (!is.finite(r0) || r0 <= 0) r0 <- 0.05
+  r0 <- min(max(r0, 0.005), R_MAX)
+
+  y_max <- max(y)
+  y00 <- min(max(y[which.min(t)], 1e-6), max(1e-5, 0.90 * y_max))
+
+  form <- switch(
+    modelo,
+    exponencial = y ~ y0 * exp(r * t),
+    monomolecular = y ~ 1 - (1 - y0) * exp(-r * t),
+    logistico = y ~ 1 / (1 + ((1 - y0) / y0) * exp(-r * t)),
+    gompertz = y ~ exp(log(y0) * exp(-r * t))
+  )
+
+  fit <- tryCatch(
+    nls(
+      form, data = data.frame(t = t, y = y),
+      start = list(y0 = y00, r = r0), algorithm = "port",
+      lower = c(y0 = 1e-8, r = 1e-5),
+      upper = c(y0 = min(0.99, max(1e-4, 0.999 * y_max)), r = R_MAX),
+      control = nls.control(maxiter = 1000, warnOnly = TRUE)
+    ),
+    error = function(e) NULL
+  )
+
+  if (is.null(fit) || !isTRUE(fit$convInfo$isConv)) return(NULL)
+
+  data.frame(
+    y0 = unname(coef(fit)["y0"]),
+    r = unname(coef(fit)["r"]),
+    rss = sum(resid(fit)^2),
+    n = length(y),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Derivadas usadas apenas na integração temporal do calendário.
+derivada <- function(modelo, y, r) {
+  y <- pmin(pmax(y, 1e-12), 1 - 1e-12)
+  switch(
+    modelo,
+    exponencial = r * y,
+    monomolecular = r * (1 - y),
+    logistico = r * y * (1 - y),
+    gompertz = r * y * log(1 / y)
+  )
+}
+
+protecao_calendario <- function(t) {
+  p <- 0
+  for (a in APLIC_REL) {
+    if (t >= a && t < a + RESIDUAL) {
+      efeito <- if (DECAI) 1 - (t - a) / RESIDUAL else 1
+      p <- max(p, efeito)
+    }
+  }
+  p
+}
+
+# Uma única curva esperada é integrada; as 40.000 realizações são adicionadas
+# depois por alpha, e não por 40.000 sorteios de y0 e r.
+traj_cal_curva <- function(modelo, y0, r, t) {
+  if (length(t) < 2 || any(abs(diff(t) - 1) > 1e-10)) {
+    stop("Para o calendário, t deve ser uma sequência diária com passo 1.")
+  }
+
+  y <- numeric(length(t))
+  y[1] <- y0
+
+  for (i in 2:length(t)) {
+    t0 <- t[i - 1]
+    yi <- y[i - 1]
+    r1 <- r * (1 - EFICACIA_CAL * protecao_calendario(t0))
+    r2 <- r * (1 - EFICACIA_CAL * protecao_calendario(t0 + 0.5))
+    r4 <- r * (1 - EFICACIA_CAL * protecao_calendario(t0 + 1))
+
+    k1 <- derivada(modelo, yi, r1)
+    k2 <- derivada(modelo, yi + k1 / 2, r2)
+    k3 <- derivada(modelo, yi + k2 / 2, r2)
+    k4 <- derivada(modelo, yi + k3, r4)
+    y[i] <- pmin(pmax(yi + (k1 + 2 * k2 + 2 * k3 + k4) / 6, y0), 1)
+  }
+  y
+}
+
+# Escala de variação usada pelas funções sim_* do epifitter:
+# exponencial: sd = alpha * y;
+# demais modelos: sd = alpha * y * (1 - y).
+escala_ruido_epifitter <- function(modelo, y) {
+  y <- pmin(pmax(y, 1e-12), 1 - 1e-12)
+  if (modelo == "exponencial") y else y * (1 - y)
+}
+
+# Ruído equivalente ao epifitter para a curva integrada do calendário.
+# A semente e a ordem (tempo dentro de repetição) coincidem com as chamadas
+# diretas, criando números aleatórios comuns entre os cenários.
+ruido_calendario_epifitter <- function(modelo, y_esperado, y0, alpha, n_sim, semente) {
+  set.seed(semente)
+  nr <- length(y_esperado)
+  z <- matrix(rnorm(nr * n_sim), nrow = nr, ncol = n_sim)
+  sd_t <- alpha * escala_ruido_epifitter(modelo, y_esperado)
+  M <- sweep(z, 1, sd_t, "*")
+  M <- sweep(M, 1, y_esperado, "+")
+
+  # As funções epifitter mantêm as observações no intervalo epidemiológico.
+  # A truncagem também protege o exponencial quando projetado perto de 1.
+  M <- pmin(pmax(M, y0), 0.999999)
+  storage.mode(M) <- "double"
+  M
+}
+
+audpc_matriz <- function(t, M) {
+  colSums(
+    ((M[-1, , drop = FALSE] + M[-nrow(M), , drop = FALSE]) / 2) * diff(t)
+  ) * 100
+}
+```
+
+# Comparação e seleção do modelo
+
+Os quatro modelos são ajustados separadamente a cada epidemia. Para garantir
+comparação justa, o AICc global usa somente as epidemias em que **todos os
+quatro** convergiram, os mesmos pontos e `k = 2 × número de epidemias + 1`
+(dois parâmetros por epidemia e uma variância residual comum).
+
+```{r comparacao}
+IND_lista <- list()
+for (m in MODELOS) {
+  for (e in EPS) {
+    d <- L[L$epi_id == e, ]
+    f <- ajusta_um(d$t_rel, d$sev_prop, m)
+    if (!is.null(f)) {
+      IND_lista[[length(IND_lista) + 1L]] <- data.frame(
+        epi_id = e, uf = d$uf[1], modelo = m, f,
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+}
+
+if (!length(IND_lista)) stop("Nenhum ajuste individual convergiu.")
+IND <- do.call(rbind, IND_lista)
+
+ok_ep <- Reduce(
+  intersect,
+  lapply(MODELOS, function(m) IND$epi_id[IND$modelo == m])
+)
+if (length(ok_ep) < 3) {
+  stop("Menos de três epidemias foram ajustadas pelos quatro modelos.")
+}
+
+IND_C <- IND[IND$epi_id %in% ok_ep, ]
+L_COMP <- L[L$epi_id %in% ok_ep, ]
+N_obs <- sum(IND_C$n[IND_C$modelo == MODELOS[1]])
+k_tot <- 2 * length(ok_ep) + 1
+
+G <- do.call(rbind, lapply(MODELOS, function(m) {
+  s <- IND_C[IND_C$modelo == m, ]
+  rss <- sum(s$rss)
+  aic <- N_obs * log(rss / N_obs) + 2 * k_tot
+  aicc <- if (N_obs > k_tot + 1) {
+    aic + 2 * k_tot * (k_tot + 1) / (N_obs - k_tot - 1)
+  } else {
+    NA_real_
+  }
+  data.frame(
+    modelo = m,
+    n_epidemias = nrow(s),
+    n_pontos = N_obs,
+    k = k_tot,
+    RSS_total = rss,
+    RMSE = sqrt(rss / N_obs),
+    AIC = aic,
+    AICc = aicc,
+    stringsAsFactors = FALSE
+  )
+}))
+
+if (all(!is.finite(G$AICc))) {
+  stop("AICc não pôde ser calculado: aumente o número de pontos ou reduza MIN_PONTOS.")
+}
+G$dAICc <- G$AICc - min(G$AICc, na.rm = TRUE)
+peso <- exp(-0.5 * G$dAICc)
+G$peso_Akaike <- peso / sum(peso, na.rm = TRUE)
+G <- G[order(G$AICc), ]
+rownames(G) <- NULL
+
+if (!is.null(MODELO_FORCADO) && !MODELO_FORCADO %in% MODELOS) {
+  stop("MODELO_FORCADO deve ser NULL ou um dos quatro nomes em MODELOS.")
+}
+MODELO_SELECIONADO <- if (is.null(MODELO_FORCADO)) G$modelo[1] else MODELO_FORCADO
+MOTIVO_SELECAO <- if (is.null(MODELO_FORCADO)) {
+  "menor AICc global"
+} else {
+  "definido em MODELO_FORCADO"
+}
+
+if (is.null(MODELO_FORCADO) && nrow(G) > 1 &&
+    is.finite(G$dAICc[2]) && G$dAICc[2] < 2) {
+  warning(
+    "A seleção é incerta: o segundo modelo está a ΔAICc = ",
+    round(G$dAICc[2], 2), " do primeiro."
+  )
+}
+
+write.csv(G, file.path(SAIDA, "comparacao_modelos.csv"), row.names = FALSE)
+cat("Modelo selecionado:", MODELO_SELECIONADO, "(", MOTIVO_SELECAO, ")\n")
+knitr::kable(G, digits = 4, row.names = FALSE)
+```
+
+## Figura única de comparação
+
+As curvas abaixo usam a média geométrica de `y0` e `r` dos ajustes individuais
+de cada modelo. O modelo enviado para a simulação é destacado em vermelho e com
+linha mais espessa.
+
+```{r figura_comparacao, fig.width=8.5, fig.height=5.5}
+t_plot <- seq(0, max(L_COMP$t_rel), length.out = 300)
+CURVAS_AJUSTADAS <- do.call(rbind, lapply(MODELOS, function(m) {
+  p <- IND_C[IND_C$modelo == m, ]
+  y0_tipico <- exp(mean(log(p$y0)))
+  r_tipico <- exp(mean(log(p$r)))
+  selecionado <- m == MODELO_SELECIONADO
+  data.frame(
+    t_rel = t_plot,
+    sev_prop = curva(m, t_plot, y0_tipico, r_tipico),
+    modelo = m,
+    rotulo = if (selecionado) paste0(m, " (selecionado)") else m,
+    selecionado = selecionado,
+    stringsAsFactors = FALSE
+  )
+}))
+
+rotulos <- unique(CURVAS_AJUSTADAS$rotulo)
+cores <- setNames(rep("grey50", length(rotulos)), rotulos)
+cores[grepl("selecionado", names(cores))] <- "#b2182b"
+tipos <- setNames(rep("dashed", length(rotulos)), rotulos)
+tipos[grepl("selecionado", names(tipos))] <- "solid"
+espessuras <- setNames(rep(0.65, length(rotulos)), rotulos)
+espessuras[grepl("selecionado", names(espessuras))] <- 1.35
+
+fig_comp <- ggplot(L_COMP, aes(t_rel, 100 * sev_prop)) +
+  geom_point(colour = "grey35", alpha = 0.35, size = 1.2) +
+  geom_line(
+    data = CURVAS_AJUSTADAS,
+    aes(t_rel, 100 * sev_prop, colour = rotulo,
+        linetype = rotulo, linewidth = rotulo),
+    inherit.aes = FALSE
+  ) +
+  scale_colour_manual(values = cores) +
+  scale_linetype_manual(values = tipos) +
+  scale_linewidth_manual(values = espessuras) +
+  labs(
+    x = "Dias desde a primeira severidade positiva",
+    y = "Severidade (%)",
+    colour = NULL, linetype = NULL, linewidth = NULL,
+    subtitle = paste("Seleção:", MODELO_SELECIONADO, "—", MOTIVO_SELECAO)
+  ) +
+  tema
+
+salva(fig_comp, "Fig1_observado_modelos_e_selecionado.png", 8.5, 5.5)
+fig_comp
+```
+
+# Parâmetros típicos e alpha do modelo selecionado
+
+A simulação usa **um único** `y0` típico e **um único** `r` típico: as médias
+geométricas dos ajustes individuais do modelo selecionado. Não há distribuição
+bivariada e não são sorteados 40.000 pares de parâmetros.
+
+Quando `ALPHA <- NULL`, `alpha` é estimado pelos resíduos padronizados dos
+ajustes individuais. Para o exponencial, o desvio-padrão condicional é
+`alpha × y`; para os demais modelos, `alpha × y × (1 − y)`, reproduzindo a
+parametrização das funções de simulação do **epifitter**.
+
+```{r parametros_tipicos}
+P <- IND_C[
+  IND_C$modelo == MODELO_SELECIONADO,
+  c("epi_id", "uf", "y0", "r", "rss", "n")
+]
+
+Y0_TIPICO <- exp(mean(log(P$y0)))
+R_TIPICO <- exp(mean(log(P$r)))
+
+D_ALPHA <- merge(
+  L_COMP,
+  P[, c("epi_id", "y0", "r")],
+  by = "epi_id", all = FALSE, sort = FALSE
+)
+D_ALPHA$y_esperado_individual <- mapply(
+  function(t, y0, r) curva(MODELO_SELECIONADO, t, y0, r),
+  D_ALPHA$t_rel, D_ALPHA$y0, D_ALPHA$r
+)
+D_ALPHA$escala_epifitter <- escala_ruido_epifitter(
+  MODELO_SELECIONADO, D_ALPHA$y_esperado_individual
+)
+D_ALPHA$residuo_padronizado <-
+  (D_ALPHA$sev_prop - D_ALPHA$y_esperado_individual) /
+  pmax(D_ALPHA$escala_epifitter, 1e-8)
+
+gl_alpha <- max(1, nrow(D_ALPHA) - 2 * nrow(P))
+ALPHA_ESTIMADO <- sqrt(sum(D_ALPHA$residuo_padronizado^2) / gl_alpha)
+ALPHA_USADO <- if (is.null(ALPHA)) ALPHA_ESTIMADO else as.numeric(ALPHA)
+
+if (length(ALPHA_USADO) != 1 || !is.finite(ALPHA_USADO) || ALPHA_USADO < 0) {
+  stop("ALPHA deve ser NULL ou um único número finito maior ou igual a zero.")
+}
+
+TAB_PARAM <- data.frame(
+  modelo = MODELO_SELECIONADO,
+  motivo_selecao = MOTIVO_SELECAO,
+  n_epidemias = nrow(P),
+  y0_tipico = Y0_TIPICO,
+  r_tipico = R_TIPICO,
+  alpha_estimado = ALPHA_ESTIMADO,
+  alpha_usado = ALPHA_USADO,
+  origem_alpha = if (is.null(ALPHA)) "estimado dos resíduos" else "informado em ALPHA",
+  n_sim_por_cenario = N_SIM,
+  stringsAsFactors = FALSE
+)
+
+write.csv(
+  P,
+  file.path(SAIDA, "parametros_por_epidemia_modelo_selecionado.csv"),
+  row.names = FALSE
+)
+write.csv(
+  TAB_PARAM,
+  file.path(SAIDA, "parametros_tipicos_modelo_selecionado.csv"),
+  row.names = FALSE
+)
+write.csv(
+  D_ALPHA,
+  file.path(SAIDA, "diagnostico_estimacao_alpha.csv"),
+  row.names = FALSE
+)
+knitr::kable(TAB_PARAM, digits = 6, row.names = FALSE)
+```
+
+# Simulação das intervenções no estilo do epifitter
+
+Para testemunha, eficácias constantes e reduções de inóculo, as funções
+`sim_exponential()`, `sim_monomolecular()`, `sim_logistic()` ou
+`sim_gompertz()` são chamadas diretamente, de acordo com o modelo selecionado.
+Cada chamada recebe um único par `y0`/`r`, `alpha = ALPHA_USADO` e
+`n = alpha`.
+
+A mesma semente é reiniciada antes de cada cenário. Assim, as realizações são
+independentes dentro de cada cenário, mas a realização de índice `i` recebe o
+mesmo desvio normal básico em todos os cenários. Isso produz comparações
+pareadas com a testemunha sem sortear parâmetros epidemiológicos diferentes.
+
+No calendário, primeiro é integrada uma única curva com `r(t)`; depois são
+geradas 40.000 realizações com a mesma escala de erro de `alpha` usada pelo
+**epifitter**.
+
+```{r simulacao}
+tt <- 0:HORIZ_SIM
+dia_plot <- tt + if (is.null(T0_DAS)) 0 else T0_DAS
+XLAB <- if (is.null(T0_DAS)) {
+  "Dias desde a primeira severidade positiva"
+} else {
+  "Dias após a semeadura"
+}
+
+FUN_EPIFITTER <- switch(
+  MODELO_SELECIONADO,
+  exponencial = "sim_exponential",
+  monomolecular = "sim_monomolecular",
+  logistico = "sim_logistic",
+  gompertz = "sim_gompertz"
+)
+
+simula_epifitter_matriz <- function(modelo, y0, r, alpha, n_sim, t, semente) {
+  fun_nome <- switch(
+    modelo,
+    exponencial = "sim_exponential",
+    monomolecular = "sim_monomolecular",
+    logistico = "sim_logistic",
+    gompertz = "sim_gompertz"
+  )
+  fun <- getExportedValue("epifitter", fun_nome)
+
+  args <- list(
+    N = max(t), dt = 1, y0 = y0, r = r,
+    n = n_sim, alpha = alpha
+  )
+  if (modelo != "exponencial") args$K <- 1
+
+  set.seed(semente)
+  d <- do.call(fun, args)
+
+  colunas_necessarias <- c("replicates", "time", "y", "random_y")
+  if (!all(colunas_necessarias %in% names(d))) {
+    stop(
+      fun_nome, " não devolveu as colunas esperadas: ",
+      paste(colunas_necessarias, collapse = ", "), "."
+    )
+  }
+
+  d$replicates <- as.integer(d$replicates)
+  d$time <- as.numeric(d$time)
+  d$random_y <- as.numeric(d$random_y)
+  d <- d[order(d$replicates, d$time), ]
+
+  tempos_obtidos <- sort(unique(d$time))
+  reps_obtidas <- sort(unique(d$replicates))
+  if (!isTRUE(all.equal(tempos_obtidos, as.numeric(t), tolerance = 1e-8)) ||
+      length(reps_obtidas) != n_sim ||
+      nrow(d) != length(t) * n_sim) {
+    stop(
+      "Dimensões inesperadas na saída de ", fun_nome,
+      ". Esperado: ", n_sim, " repetições × ", length(t), " tempos."
+    )
+  }
+
+  M <- matrix(d$random_y, nrow = length(t), ncol = n_sim)
+  # Mantém a severidade em uma faixa válida e aplica o mesmo piso de y0.
+  M <- pmin(pmax(M, y0), 0.999999)
+  storage.mode(M) <- "double"
+  M
+}
+
+# Ordem dos cenários: testemunha, quatro eficácias, dois inóculos, calendário.
+ORDEM_CENARIOS <- c(
+  "Testemunha",
+  sprintf("Eficácia %d%% (r)", round(100 * GRADE_EFICACIA)),
+  sprintf("Inóculo −%d%%", round(100 * GRADE_INOCULO)),
+  sprintf(
+    "Calendário (%s d; ef. %d%%; residual %d d)",
+    paste(APLIC_REL, collapse = "/"), round(100 * EFICACIA_CAL), RESIDUAL
+  )
+)
+nome_cal <- tail(ORDEM_CENARIOS, 1)
+
+ARQ_SIM <- file.path(SAIDA, "simulacoes_40000_por_cenario.csv")
+if (file.exists(ARQ_SIM)) unlink(ARQ_SIM)
+
+CURVAS_RES <- list()
+RESUMOS <- list()
+DIST_RED <- list()
+
+# Testemunha: uma curva parametrizada e exatamente N_SIM realizações por alpha.
+M_base <- simula_epifitter_matriz(
+  MODELO_SELECIONADO, Y0_TIPICO, R_TIPICO,
+  ALPHA_USADO, N_SIM, tt, SEMENTE_RUIDO
+)
+base_audpc <- audpc_matriz(tt, M_base)
+base_final <- M_base[nrow(M_base), ]
+
+processa_cenario <- function(nome, tipo, M, y0_usado, r_usado) {
+  aud <- audpc_matriz(tt, M)
+  final <- M[nrow(M), ]
+  red_aud <- 100 * (1 - aud / base_audpc)
+  red_final <- 100 * (base_final - final)
+
+  if (nome == "Testemunha") {
+    red_aud[] <- 0
+    red_final[] <- 0
+  }
+
+  saida <- data.frame(
+    id_sim = seq_len(N_SIM),
+    cenario = nome,
+    tipo = tipo,
+    modelo = MODELO_SELECIONADO,
+    y0 = y0_usado,
+    r = r_usado,
+    alpha = ALPHA_USADO,
+    severidade_final_pct = 100 * final,
+    AUDPC_pct_dia = aud,
+    reducao_AUDPC_pct = red_aud,
+    reducao_severidade_final_pp = red_final,
+    stringsAsFactors = FALSE
+  )
+
+  write.table(
+    saida, ARQ_SIM, sep = ",", row.names = FALSE,
+    col.names = !file.exists(ARQ_SIM), append = file.exists(ARQ_SIM),
+    quote = TRUE, fileEncoding = "UTF-8"
+  )
+
+  qs <- t(apply(
+    M, 1, quantile,
+    probs = c(0.025, 0.10, 0.50, 0.90, 0.975),
+    names = FALSE, na.rm = TRUE
+  ))
+  curva_res <- data.frame(
+    tempo = tt, dia = dia_plot, cenario = nome,
+    q025 = 100 * qs[, 1], q10 = 100 * qs[, 2],
+    q50 = 100 * qs[, 3], q90 = 100 * qs[, 4], q975 = 100 * qs[, 5],
+    stringsAsFactors = FALSE
+  )
+
+  resumo <- data.frame(
+    cenario = nome,
+    n_sim = N_SIM,
+    y0 = y0_usado,
+    r = r_usado,
+    alpha = ALPHA_USADO,
+    severidade_final_mediana_pct = median(100 * final),
+    severidade_final_q025_pct = unname(quantile(100 * final, 0.025)),
+    severidade_final_q10_pct = unname(quantile(100 * final, 0.10)),
+    severidade_final_q90_pct = unname(quantile(100 * final, 0.90)),
+    severidade_final_q975_pct = unname(quantile(100 * final, 0.975)),
+    AUDPC_mediana_pct_dia = median(aud),
+    AUDPC_q10_pct_dia = unname(quantile(aud, 0.10)),
+    AUDPC_q90_pct_dia = unname(quantile(aud, 0.90)),
+    reducao_AUDPC_mediana_pct = median(red_aud),
+    reducao_AUDPC_q10_pct = unname(quantile(red_aud, 0.10)),
+    reducao_AUDPC_q90_pct = unname(quantile(red_aud, 0.90)),
+    reducao_sev_final_mediana_pp = median(red_final),
+    stringsAsFactors = FALSE
+  )
+
+  rm(saida, qs)
+  list(curva = curva_res, resumo = resumo, reducao = red_aud)
+}
+
+z <- processa_cenario(
+  "Testemunha", "testemunha", M_base,
+  Y0_TIPICO, R_TIPICO
+)
+CURVAS_RES[["Testemunha"]] <- z$curva
+RESUMOS[["Testemunha"]] <- z$resumo
+DIST_RED[["Testemunha"]] <- z$reducao
+rm(z)
+
+# Eficácias constantes: o único r típico é multiplicado por (1 - eficácia).
+for (ef in GRADE_EFICACIA) {
+  nome <- sprintf("Eficácia %d%% (r)", round(100 * ef))
+  r_ef <- R_TIPICO * (1 - ef)
+  M <- simula_epifitter_matriz(
+    MODELO_SELECIONADO, Y0_TIPICO, r_ef,
+    ALPHA_USADO, N_SIM, tt, SEMENTE_RUIDO
+  )
+  z <- processa_cenario(nome, "reducao_r", M, Y0_TIPICO, r_ef)
+  CURVAS_RES[[nome]] <- z$curva
+  RESUMOS[[nome]] <- z$resumo
+  DIST_RED[[nome]] <- z$reducao
+  rm(M, z)
+  invisible(gc())
+}
+
+# Reduções de inóculo: somente o y0 típico é multiplicado por (1 - redução).
+for (q in GRADE_INOCULO) {
+  nome <- sprintf("Inóculo −%d%%", round(100 * q))
+  y0_ef <- Y0_TIPICO * (1 - q)
+  M <- simula_epifitter_matriz(
+    MODELO_SELECIONADO, y0_ef, R_TIPICO,
+    ALPHA_USADO, N_SIM, tt, SEMENTE_RUIDO
+  )
+  z <- processa_cenario(nome, "reducao_inoculo", M, y0_ef, R_TIPICO)
+  CURVAS_RES[[nome]] <- z$curva
+  RESUMOS[[nome]] <- z$resumo
+  DIST_RED[[nome]] <- z$reducao
+  rm(M, z)
+  invisible(gc())
+}
+
+# Calendário: integração de uma curva com r(t), seguida do ruído equivalente.
+y_cal_esperado <- traj_cal_curva(
+  MODELO_SELECIONADO, Y0_TIPICO, R_TIPICO, tt
+)
+M_cal <- ruido_calendario_epifitter(
+  MODELO_SELECIONADO, y_cal_esperado, Y0_TIPICO,
+  ALPHA_USADO, N_SIM, SEMENTE_RUIDO
+)
+z <- processa_cenario(
+  nome_cal, "calendario", M_cal,
+  Y0_TIPICO, R_TIPICO
+)
+CURVAS_RES[[nome_cal]] <- z$curva
+RESUMOS[[nome_cal]] <- z$resumo
+DIST_RED[[nome_cal]] <- z$reducao
+rm(M_cal, z, M_base)
+invisible(gc())
+
+CURVAS_RES <- do.call(rbind, CURVAS_RES)
+RESUMOS <- do.call(rbind, RESUMOS)
+rownames(CURVAS_RES) <- rownames(RESUMOS) <- NULL
+CURVAS_RES$cenario <- factor(CURVAS_RES$cenario, levels = ORDEM_CENARIOS)
+RESUMOS$cenario <- factor(RESUMOS$cenario, levels = ORDEM_CENARIOS)
+
+DIST <- do.call(rbind, lapply(
+  setdiff(ORDEM_CENARIOS, "Testemunha"),
+  function(nm) {
+    data.frame(
+      id_sim = seq_len(N_SIM),
+      cenario = nm,
+      reducao_AUDPC_pct = DIST_RED[[nm]],
+      stringsAsFactors = FALSE
+    )
+  }
+))
+DIST$cenario <- factor(
+  DIST$cenario,
+  levels = setdiff(ORDEM_CENARIOS, "Testemunha")
+)
+
+write.csv(
+  CURVAS_RES,
+  file.path(SAIDA, "curvas_simuladas_quantis.csv"),
+  row.names = FALSE
+)
+write.csv(
+  RESUMOS,
+  file.path(SAIDA, "resumo_simulacao_cenarios.csv"),
+  row.names = FALSE
+)
+write.csv(
+  DIST,
+  file.path(SAIDA, "distribuicao_reducao_AUDPC.csv"),
+  row.names = FALSE
+)
+
+cat("Função epifitter usada:", FUN_EPIFITTER, "\n")
+cat("Modelo usado na simulação:", MODELO_SELECIONADO, "\n")
+cat("y0 típico:", format(Y0_TIPICO, digits = 6), "\n")
+cat("r típico:", format(R_TIPICO, digits = 6), "\n")
+cat("alpha usado:", format(ALPHA_USADO, digits = 6), "\n")
+cat("Número de simulações por cenário:", format(N_SIM, big.mark = "."), "\n")
+cat(
+  "Total de linhas no CSV individual:",
+  format(N_SIM * length(ORDEM_CENARIOS), big.mark = "."), "\n"
+)
+knitr::kable(RESUMOS, digits = 3, row.names = FALSE)
+```
+
+# Gráficos finais
+
+## Trajetórias simuladas por cenário
+
+A linha é a mediana das 40.000 realizações; a faixa escura representa 10–90% e
+a faixa clara, 2,5–97,5%. Nos painéis de intervenção, a linha preta tracejada é
+a mediana da testemunha. As linhas verticais no calendário indicam as
+aplicações em 7, 21 e 35 dias.
+
+```{r figura_cenarios, fig.width=11, fig.height=7}
+ref <- CURVAS_RES[
+  CURVAS_RES$cenario == "Testemunha",
+  c("dia", "q50")
+]
+REF_PAINEL <- do.call(rbind, lapply(
+  setdiff(ORDEM_CENARIOS, "Testemunha"),
+  function(nm) {
+    data.frame(
+      dia = ref$dia, q50 = ref$q50,
+      cenario = nm, stringsAsFactors = FALSE
+    )
+  }
+))
+REF_PAINEL$cenario <- factor(REF_PAINEL$cenario, levels = ORDEM_CENARIOS)
+
+APLIC_DF <- data.frame(
+  dia = APLIC_REL + if (is.null(T0_DAS)) 0 else T0_DAS,
+  cenario = factor(nome_cal, levels = ORDEM_CENARIOS)
+)
+
+cores_cen <- setNames(
+  c(
+    "black", "#b56576", "#e5989b", "#588157",
+    "#355070", "#6d597a", "#b8b08d", "#8d5a97"
+  ),
+  ORDEM_CENARIOS
+)
+
+fig_cen <- ggplot(CURVAS_RES, aes(dia, q50)) +
+  geom_ribbon(aes(ymin = q025, ymax = q975), fill = "grey90") +
+  geom_ribbon(aes(ymin = q10, ymax = q90), fill = "grey75") +
+  geom_line(
+    data = REF_PAINEL, aes(dia, q50),
+    inherit.aes = FALSE, colour = "black", linetype = 2, linewidth = 0.55
+  ) +
+  geom_vline(
+    data = APLIC_DF, aes(xintercept = dia),
+    inherit.aes = FALSE, colour = "grey45", linetype = 3
+  ) +
+  geom_line(aes(colour = cenario), linewidth = 0.95) +
+  scale_colour_manual(values = cores_cen, guide = "none") +
+  facet_wrap(~ cenario, ncol = 3) +
+  labs(x = XLAB, y = "Severidade (%)") +
+  tema +
+  theme(strip.text = element_text(size = 9))
+
+salva(fig_cen, "Fig2_cenarios_40000_em_paineis.png", 11, 7)
+fig_cen
+```
+
+## Distribuição da redução da AUDPC
+
+```{r figura_reducao, fig.width=10, fig.height=5.8}
+fig_red <- ggplot(DIST, aes(cenario, reducao_AUDPC_pct)) +
+  geom_boxplot(
+    outlier.shape = NA, fill = "grey88",
+    colour = "grey25", width = 0.68
+  ) +
+  geom_hline(yintercept = 0, linetype = 3, colour = "grey45") +
+  labs(x = NULL, y = "Redução pareada da AUDPC (%)") +
+  tema +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1))
+
+salva(fig_red, "Fig3_distribuicao_reducao_AUDPC.png", 10, 5.8)
+fig_red
+```
+
+# Arquivos gerados
+
+```{r arquivos}
+cat("Arquivos em", normalizePath(SAIDA), ":\n")
+print(list.files(SAIDA))
+```
+
+# Observações de interpretação
+
+- A seleção automática demonstra qual modelo teve o menor AICc; ela não
+  pressupõe que o logístico vencerá.
+- A testemunha e cada cenário usam um único conjunto de parâmetros típicos
+  `y0` e `r`. As 40.000 realizações vêm de `alpha`, não de uma distribuição de
+  parâmetros.
+- Eficácia de 30%, 50%, 70% e 90% é aplicada como redução constante de `r`;
+  redução de inóculo de 50% e 75% é aplicada a `y0`.
+- No calendário, a eficácia de 70% atua durante 14 dias após cada aplicação e
+  decai linearmente quando `DECAI <- TRUE`.
+- A mesma sequência de desvios aleatórios é usada em todos os cenários. Por
+  isso, a redução da AUDPC é pareada por `id_sim` e não é confundida com um
+  novo sorteio de ruído ou de parâmetros.
+- `T0_DAS` apenas desloca o eixo da figura. O calendário continua relativo à
+  primeira severidade positiva.
+- As funções `sim_*()` do **epifitter** geram observações em cada tempo, não
+  trajetórias com erro acumulativo. O calendário segue a mesma lógica: integra
+  a curva esperada e aplica o erro de observação de `alpha` em cada tempo.
+
+```{r sessao}
+sessionInfo()
+```

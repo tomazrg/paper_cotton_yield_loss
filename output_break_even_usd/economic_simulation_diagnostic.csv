@@ -1,0 +1,2 @@
+n_rows,n_scenarios,n_simulations,invalid_untreated_yield,invalid_treated_yield,negative_yield_gain
+280000,7,40000,35,7,0

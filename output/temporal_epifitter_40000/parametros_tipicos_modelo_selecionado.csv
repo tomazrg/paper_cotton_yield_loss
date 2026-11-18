@@ -1,0 +1,2 @@
+"modelo","motivo_selecao","n_epidemias","y0_tipico","r_tipico","alpha_estimado","alpha_usado","origem_alpha","n_sim_por_cenario"
+"gompertz","menor AICc global",26,0.00654533698945441,0.0177482296587921,8639.85500327199,8639.85500327199,"estimado dos resíduos",40000
