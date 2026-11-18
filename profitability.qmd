@@ -4,66 +4,658 @@ message: false
 warning: false
 ---
 
+# Economic break-even simulation
+
+This section loads the required packages and checks whether all dependencies are available.
+
+```{r setup}
+pkgs <- c("dplyr", "tidyr", "ggplot2", "readr", "tibble", "stringr", "scales")
+miss <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
+if (length(miss)) stop("Install missing packages: ", paste(miss, collapse = ", "))
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+  library(readr)
+  library(tibble)
+  library(stringr)
+  library(scales)
+})
+```
+
+## Simulation settings
+
+This chunk defines the random seed, input files, economic assumptions, parameter grids, and plotting classes used throughout the analysis.
+
+```{r settings}
+SEED <- 123L
+OUTPUT_DIR <- "output_break_even_usd"
+CURVES_FILE <- NULL
+COEFFICIENTS_FILE <- NULL
+CONTROL_NAME <- "Testemunha"
+
+COTTON_PRICE_MEAN_USD_KG <- 1.50
+COTTON_PRICE_SD_USD_KG <- 0.30
+PRODUCTION_COST_MEAN_USD_HA <- 1600
+PRODUCTION_COST_SD_USD_HA <- 200
+EFFICACY_COST_MEAN_USD_HA <- 60
+EFFICACY_COST_SD_USD_HA <- 6
+INOCULUM_50_COST_MEAN_USD_HA <- 40
+INOCULUM_50_COST_SD_USD_HA <- 4
+INOCULUM_75_COST_MEAN_USD_HA <- 60
+INOCULUM_75_COST_SD_USD_HA <- 6
+CALENDAR_COST_MEAN_USD_HA <- 90
+CALENDAR_COST_SD_USD_HA <- 9
+
+PRICE_GRID_USD_KG <- seq(0.75, 2.50, 0.05)
+COST_GRID_USD_HA <- seq(0, 500, 20)
+
+PROBABILITY_BREAKS <- c(-Inf, 0.2, 0.4, 0.6, 0.8, Inf)
+PROBABILITY_LABELS <- c("0-20%", "20-40%", "40-60%", "60-80%", "80-100%")
+PROBABILITY_COLORS <- c("#440154", "#3B528B", "#21918C", "#5EC962", "#FDE725")
+
+NET_BREAKS <- c(-Inf, -250, -100, 0, 100, 250, Inf)
+NET_LABELS <- c("< -250", "-250 to -100", "-100 to 0", "0 to 100", "100 to 250", "> 250")
+NET_COLORS <- c("#762A83", "#AF8DC3", "#E7D4E8", "#D9F0D3", "#7FBF7B", "#1B7837")
+
+FILTER_INVALID_COEFFICIENTS <- FALSE
+
+set.seed(SEED)
+dir.create(OUTPUT_DIR, recursive = TRUE, showWarnings = FALSE)
+```
+
+## Helper functions
+
+These functions handle file import, lognormal simulation, quantile extraction, text normalization, and treatment-cost classification.
+
+```{r helper-functions}
+read_object <- function(path) {
+  if (is.null(path)) return(NULL)
+  if (!file.exists(path)) stop("File not found: ", path)
+  e <- tolower(tools::file_ext(path))
+  if (e == "csv") return(readr::read_csv(path, show_col_types = FALSE))
+  if (e == "rds") return(readRDS(path))
+  stop("Use .csv or .rds")
+}
+
+rlnorm_ms <- function(n, m, s) {
+  if (m <= 0 || s < 0) stop("Invalid lognormal parameters")
+  if (s == 0) return(rep(m, n))
+  v <- log1p((s / m)^2)
+  rlnorm(n, log(m) - v / 2, sqrt(v))
+}
+
+qv <- function(x, p) unname(quantile(x, p, na.rm = TRUE))
+
+norm_txt <- function(x) {
+  iconv(
+    stringr::str_to_lower(trimws(as.character(x))),
+    from = "",
+    to = "ASCII//TRANSLIT"
+  )
+}
+
+cost_group <- function(x) {
+  z <- norm_txt(x)
+  dplyr::case_when(
+    stringr::str_detect(z, "calend") ~ "calendar",
+    stringr::str_detect(z, "inoculo|inoculum") & stringr::str_detect(z, "75") ~ "inoculum_75",
+    stringr::str_detect(z, "inoculo|inoculum") & stringr::str_detect(z, "50") ~ "inoculum_50",
+    stringr::str_detect(z, "efic|effic") ~ "efficacy",
+    TRUE ~ "unclassified"
+  )
+}
+```
+
+## Input data
+
+This section loads the simulated disease curves and damage coefficients and verifies that both datasets are available.
+
+```{r input-data}
+if (!exists("curves_s", inherits = TRUE)) curves_s <- read_object(CURVES_FILE)
+if (!exists("coef_dc", inherits = TRUE)) coef_dc <- read_object(COEFFICIENTS_FILE)
+if (is.null(curves_s) || is.null(coef_dc)) stop("Load curves_s and coef_dc or set file paths")
+
+curves_s <- as.data.frame(curves_s)
+coef_dc <- as.data.frame(coef_dc)
+```
+
+## Data validation
+
+Required columns and basic data integrity are checked before the simulation proceeds.
+
+```{r data-validation}
+req_c <- c("id_sim", "cenario", "tipo", "severidade_final_pct")
+if (length(setdiff(req_c, names(curves_s)))) stop("Missing curves_s columns")
+
+req_d <- c("simulacao_id", "Intercept", "Slope", "DC")
+if (length(setdiff(req_d, names(coef_dc)))) stop("Missing coef_dc columns")
+```
+
+## Disease-curve dataset
+
+The curve dataset is standardized, and control observations are identified.
+
+```{r prepare-curves}
+curves0 <- curves_s %>%
+  dplyr::transmute(
+    id_sim = as.integer(id_sim),
+    scenario = as.character(cenario),
+    scenario_type = as.character(tipo),
+    severity_prop = as.numeric(severidade_final_pct),
+    model = if ("modelo" %in% names(curves_s)) as.character(modelo) else NA_character_,
+    y0 = if ("y0" %in% names(curves_s)) as.numeric(y0) else NA_real_,
+    r = if ("r" %in% names(curves_s)) as.numeric(r) else NA_real_,
+    curve_alpha = if ("alpha" %in% names(curves_s)) as.numeric(alpha) else NA_real_
+  ) %>%
+  dplyr::mutate(
+    is_control = norm_txt(scenario) == norm_txt(CONTROL_NAME) |
+      norm_txt(scenario_type) %in% c("testemunha", "control")
+  )
+
+if (anyNA(curves0$id_sim) || anyNA(curves0$severity_prop)) stop("Missing IDs or severity")
+if (any(curves0$severity_prop < 0 | curves0$severity_prop > 1)) stop("Severity must be a 0-1 proportion")
+if (any((curves0 %>% dplyr::count(id_sim, scenario))$n != 1)) stop("Duplicated id_sim x scenario")
+```
+
+## Damage coefficients
+
+The simulated intercepts, slopes, and damage coefficients are standardized and checked for biological and mathematical validity.
+
+```{r prepare-coefficients}
+coef0 <- coef_dc %>%
+  dplyr::transmute(
+    id_sim = as.integer(simulacao_id),
+    b0 = as.numeric(Intercept),
+    b1 = as.numeric(Slope),
+    DC = as.numeric(DC)
+  )
+
+coef0$alpha_damage <- if ("alpha" %in% names(coef_dc)) as.numeric(coef_dc$alpha) else 100 * coef0$DC
+
+coef0 <- coef0 %>%
+  dplyr::mutate(
+    recalculated_DC = b1 / b0,
+    DC_difference = DC - recalculated_DC,
+    valid = is.finite(b0) & is.finite(b1) & is.finite(DC) &
+      is.finite(alpha_damage) & b0 > 0 & b1 < 0 & alpha_damage < 0
+  )
+
+if (anyDuplicated(coef0$id_sim)) stop("Duplicated coefficient IDs")
+
+if (FILTER_INVALID_COEFFICIENTS) {
+  ids <- coef0$id_sim[coef0$valid]
+  coef0 <- dplyr::filter(coef0, valid)
+  curves0 <- dplyr::filter(curves0, id_sim %in% ids)
+}
+```
+
+## Control and treatment scenarios
+
+Control and treatment observations are separated and matched to their corresponding coefficient simulations.
+
+```{r control-treatment}
+control <- curves0 %>%
+  dplyr::filter(is_control) %>%
+  dplyr::transmute(id_sim, untreated_severity_prop = severity_prop)
+
+treatments <- curves0 %>%
+  dplyr::filter(!is_control) %>%
+  dplyr::transmute(
+    id_sim, scenario, scenario_type, model, y0, r, curve_alpha,
+    treated_severity_prop = severity_prop
+  )
+
+if (anyDuplicated(control$id_sim)) stop("Multiple controls per id_sim")
+if (!setequal(control$id_sim, coef0$id_sim)) stop("Control and coefficient IDs do not match")
+if (any((treatments %>% dplyr::count(scenario))$n != nrow(control))) stop("Incomplete treatment scenarios")
+
+base <- treatments %>%
+  dplyr::left_join(control, by = "id_sim") %>%
+  dplyr::left_join(dplyr::select(coef0, -valid), by = "id_sim")
+
+if (nrow(base) != nrow(control) * dplyr::n_distinct(treatments$scenario)) stop("Unexpected join size")
+```
+
+## Market and production costs
+
+Cotton price and baseline production cost are simulated using lognormal distributions.
+
+```{r market-simulation}
+set.seed(SEED + 1000L)
+
+market <- tibble::tibble(
+  id_sim = control$id_sim,
+  cotton_price_usd_kg = rlnorm_ms(
+    nrow(control), COTTON_PRICE_MEAN_USD_KG, COTTON_PRICE_SD_USD_KG
+  ),
+  production_cost_usd_ha = rlnorm_ms(
+    nrow(control), PRODUCTION_COST_MEAN_USD_HA, PRODUCTION_COST_SD_USD_HA
+  )
+)
+```
+
+## Treatment-cost parameters
+
+Each management scenario is assigned to a cost category with scenario-specific mean and standard deviation.
+
+```{r treatment-cost-parameters}
+params <- treatments %>%
+  dplyr::distinct(scenario) %>%
+  dplyr::mutate(
+    cost_group = cost_group(scenario),
+    cost_mean = dplyr::case_when(
+      cost_group == "efficacy" ~ EFFICACY_COST_MEAN_USD_HA,
+      cost_group == "inoculum_50" ~ INOCULUM_50_COST_MEAN_USD_HA,
+      cost_group == "inoculum_75" ~ INOCULUM_75_COST_MEAN_USD_HA,
+      cost_group == "calendar" ~ CALENDAR_COST_MEAN_USD_HA,
+      TRUE ~ NA_real_
+    ),
+    cost_sd = dplyr::case_when(
+      cost_group == "efficacy" ~ EFFICACY_COST_SD_USD_HA,
+      cost_group == "inoculum_50" ~ INOCULUM_50_COST_SD_USD_HA,
+      cost_group == "inoculum_75" ~ INOCULUM_75_COST_SD_USD_HA,
+      cost_group == "calendar" ~ CALENDAR_COST_SD_USD_HA,
+      TRUE ~ NA_real_
+    )
+  )
+
+if (anyNA(params$cost_mean)) stop("Unclassified scenario cost")
+```
+
+## Simulated treatment costs
+
+Treatment costs are independently simulated for each management scenario.
+
+```{r treatment-cost-simulation}
+set.seed(SEED + 2000L)
+
+costs <- treatments %>%
+  dplyr::distinct(id_sim, scenario) %>%
+  dplyr::left_join(params, by = "scenario") %>%
+  dplyr::group_by(scenario) %>%
+  dplyr::mutate(
+    treatment_cost_usd_ha = rlnorm_ms(
+      dplyr::n(), dplyr::first(cost_mean), dplyr::first(cost_sd)
+    )
+  ) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(id_sim, scenario, cost_group, treatment_cost_usd_ha)
+```
+
+## Economic simulation
+
+Yield under untreated and treated conditions is calculated and translated into yield gain, gross benefit, net return, and break-even metrics.
+
+```{r economic-simulation}
+economic_simulation <- base %>%
+  dplyr::left_join(market, by = "id_sim") %>%
+  dplyr::left_join(costs, by = c("id_sim", "scenario")) %>%
+  dplyr::mutate(
+    untreated_yield_kg_ha = b0 * (1 + alpha_damage * untreated_severity_prop),
+    treated_yield_kg_ha = b0 * (1 + alpha_damage * treated_severity_prop),
+    yield_gain_kg_ha = treated_yield_kg_ha - untreated_yield_kg_ha,
+    yield_gain_percent = dplyr::if_else(
+      untreated_yield_kg_ha > 0,
+      100 * yield_gain_kg_ha / untreated_yield_kg_ha,
+      NA_real_
+    ),
+    severity_reduction_pp = 100 * (untreated_severity_prop - treated_severity_prop),
+    severity_reduction_percent = dplyr::if_else(
+      untreated_severity_prop > 0,
+      100 * (1 - treated_severity_prop / untreated_severity_prop),
+      NA_real_
+    ),
+    gross_benefit_usd_ha = yield_gain_kg_ha * cotton_price_usd_kg,
+    net_return_usd_ha = gross_benefit_usd_ha - treatment_cost_usd_ha,
+    profitable = as.integer(net_return_usd_ha >= 0),
+    benefit_cost_ratio = dplyr::if_else(
+      treatment_cost_usd_ha > 0,
+      gross_benefit_usd_ha / treatment_cost_usd_ha,
+      NA_real_
+    ),
+    break_even_yield_kg_ha = treatment_cost_usd_ha / cotton_price_usd_kg,
+    break_even_price_usd_kg = dplyr::if_else(
+      yield_gain_kg_ha > 0,
+      treatment_cost_usd_ha / yield_gain_kg_ha,
+      NA_real_
+    ),
+    control_margin_usd_ha = untreated_yield_kg_ha * cotton_price_usd_kg - production_cost_usd_ha,
+    treated_margin_usd_ha = treated_yield_kg_ha * cotton_price_usd_kg -
+      production_cost_usd_ha - treatment_cost_usd_ha,
+    margin_difference_usd_ha = treated_margin_usd_ha - control_margin_usd_ha
+  )
+```
+
+## Scenario-level economic summary
+
+Simulation outputs are summarized by management scenario using medians, uncertainty intervals, break-even indicators, and probabilities of positive return.
+
+```{r economic-summary}
+economic_summary <- economic_simulation %>%
+  dplyr::group_by(scenario, scenario_type, cost_group) %>%
+  dplyr::summarise(
+    n = dplyr::n(),
+    untreated_severity_median = median(untreated_severity_prop),
+    treated_severity_median = median(treated_severity_prop),
+    median_severity_reduction_percent = median(severity_reduction_percent, na.rm = TRUE),
+    median_untreated_yield_kg_ha = median(untreated_yield_kg_ha, na.rm = TRUE),
+    median_treated_yield_kg_ha = median(treated_yield_kg_ha, na.rm = TRUE),
+    median_yield_gain_kg_ha = median(yield_gain_kg_ha, na.rm = TRUE),
+    yield_gain_q025_kg_ha = qv(yield_gain_kg_ha, 0.025),
+    yield_gain_q975_kg_ha = qv(yield_gain_kg_ha, 0.975),
+    median_cotton_price_usd_kg = median(cotton_price_usd_kg),
+    median_production_cost_usd_ha = median(production_cost_usd_ha),
+    median_treatment_cost_usd_ha = median(treatment_cost_usd_ha),
+    median_gross_benefit_usd_ha = median(gross_benefit_usd_ha),
+    median_net_return_usd_ha = median(net_return_usd_ha),
+    net_return_q025_usd_ha = qv(net_return_usd_ha, 0.025),
+    net_return_q975_usd_ha = qv(net_return_usd_ha, 0.975),
+    probability_positive_return = mean(profitable),
+    probability_positive_return_pct = 100 * mean(profitable),
+    median_benefit_cost_ratio = median(benefit_cost_ratio, na.rm = TRUE),
+    median_break_even_price_usd_kg = median(break_even_price_usd_kg, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+## Simulation diagnostics
+
+Basic diagnostics identify invalid yield predictions and simulations in which the treatment produces a negative yield gain.
+
+```{r diagnostics}
+diagnostic <- economic_simulation %>%
+  dplyr::summarise(
+    n_rows = dplyr::n(),
+    n_scenarios = dplyr::n_distinct(scenario),
+    n_simulations = dplyr::n_distinct(id_sim),
+    invalid_untreated_yield = sum(!is.finite(untreated_yield_kg_ha) | untreated_yield_kg_ha <= 0),
+    invalid_treated_yield = sum(!is.finite(treated_yield_kg_ha) | treated_yield_kg_ha <= 0),
+    negative_yield_gain = sum(yield_gain_kg_ha < 0, na.rm = TRUE)
+  )
+```
+
+## Export core simulation results
+
+The complete simulation, scenario summaries, diagnostics, and cost assumptions are exported as CSV files.
+
+```{r export-core-results}
+readr::write_csv(economic_simulation, file.path(OUTPUT_DIR, "economic_simulation_complete.csv"))
+readr::write_csv(economic_summary, file.path(OUTPUT_DIR, "economic_summary_by_scenario.csv"))
+readr::write_csv(diagnostic, file.path(OUTPUT_DIR, "economic_simulation_diagnostic.csv"))
+readr::write_csv(params, file.path(OUTPUT_DIR, "scenario_cost_parameters.csv"))
+```
+
+## Price-cost sensitivity analysis
+
+This function evaluates the probability of economic success and median net return across the full cotton-price and treatment-cost grids.
+
+```{r heatmap-function}
+heat_fun <- function(x) {
+  g <- x$yield_gain_kg_ha[is.finite(x$yield_gain_kg_ha)]
+
+  dplyr::bind_rows(
+    lapply(PRICE_GRID_USD_KG, function(p) {
+      b <- g * p
+      tibble::tibble(
+        cotton_price_usd_kg = p,
+        treatment_cost_usd_ha = COST_GRID_USD_HA,
+        probability = vapply(
+          COST_GRID_USD_HA,
+          function(c) mean(b >= c),
+          numeric(1)
+        ),
+        median_net_return_usd_ha = vapply(
+          COST_GRID_USD_HA,
+          function(c) median(b - c),
+          numeric(1)
+        )
+      )
+    })
+  )
+}
+```
+
+## Heatmap dataset
+
+Price-cost combinations are evaluated separately for each management scenario and classified into discrete probability and net-return categories.
+
+```{r heatmap-data}
+HEAT <- economic_simulation %>%
+  dplyr::group_split(scenario) %>%
+  lapply(function(x) {
+    h <- heat_fun(x)
+    h$scenario <- unique(x$scenario)
+    h$scenario_type <- unique(x$scenario_type)[1]
+    h$n_sim <- sum(is.finite(x$yield_gain_kg_ha))
+    h
+  }) %>%
+  dplyr::bind_rows() %>%
+  dplyr::mutate(
+    probability_pct = 100 * probability,
+    probability_class = cut(
+      probability,
+      PROBABILITY_BREAKS,
+      PROBABILITY_LABELS,
+      include.lowest = TRUE
+    ),
+    net_return_class = cut(
+      median_net_return_usd_ha,
+      NET_BREAKS,
+      NET_LABELS,
+      include.lowest = TRUE
+    ),
+    price_factor = factor(cotton_price_usd_kg, PRICE_GRID_USD_KG),
+    cost_factor = factor(treatment_cost_usd_ha, COST_GRID_USD_HA)
+  )
+```
+
+## Break-even treatment cost
+
+For each cotton price and management scenario, the maximum treatment cost compatible with 50%, 80%, and 90% probabilities of economic success is calculated.
+
+```{r break-even-cost}
+BREAK_EVEN_COST <- HEAT %>%
+  dplyr::group_by(scenario, scenario_type, cotton_price_usd_kg) %>%
+  dplyr::summarise(
+    maximum_cost_probability_50_usd_ha = if (any(probability >= 0.5)) {
+      max(treatment_cost_usd_ha[probability >= 0.5])
+    } else {
+      NA_real_
+    },
+    maximum_cost_probability_80_usd_ha = if (any(probability >= 0.8)) {
+      max(treatment_cost_usd_ha[probability >= 0.8])
+    } else {
+      NA_real_
+    },
+    maximum_cost_probability_90_usd_ha = if (any(probability >= 0.9)) {
+      max(treatment_cost_usd_ha[probability >= 0.9])
+    } else {
+      NA_real_
+    },
+    .groups = "drop"
+  )
+```
+
+## Export sensitivity results
+
+The complete heatmap grid and break-even cost thresholds are saved for further analysis.
+
+```{r export-sensitivity}
+readr::write_csv(HEAT, file.path(OUTPUT_DIR, "heatmap_price_cost_probability.csv"))
+readr::write_csv(BREAK_EVEN_COST, file.path(OUTPUT_DIR, "break_even_cost_by_price.csv"))
+```
+
+## Figure theme
+
+A common plotting theme is defined for the heatmaps.
+
+```{r figure-theme}
+th <- theme_bw(base_size = 11) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
+    axis.text.y = element_text(size = 7),
+    strip.text = element_text(face = "bold", size = 9),
+    legend.position = "bottom"
+  )
+```
+
+## Probability heatmap
+
+The probability of economic benefit exceeding treatment cost is displayed across cotton-price and treatment-cost combinations.
+
+```{r probability-heatmap}
+fig_heat_probability <- ggplot(
+  HEAT,
+  aes(price_factor, cost_factor, fill = probability_class)
+) +
+  geom_tile(linewidth = 0.15, color = "white") +
+  scale_fill_manual(
+    values = setNames(PROBABILITY_COLORS, PROBABILITY_LABELS),
+    drop = FALSE
+  ) +
+  facet_wrap(~ scenario, ncol = 3) +
+  labs(
+    x = "Cotton price (US$/kg)",
+    y = "Treatment cost (US$/ha)",
+    fill = "Pr(benefit >= cost)"
+  ) +
+  th
+```
+
+## Net-return heatmap
+
+Median incremental net return is displayed over the same price-cost grid.
+
+```{r net-return-heatmap}
+fig_heat_net_return <- ggplot(
+  HEAT,
+  aes(price_factor, cost_factor, fill = net_return_class)
+) +
+  geom_tile(linewidth = 0.15, color = "white") +
+  scale_fill_manual(
+    values = setNames(NET_COLORS, NET_LABELS),
+    drop = FALSE
+  ) +
+  facet_wrap(~ scenario, ncol = 3) +
+  labs(
+    x = "Cotton price (US$/kg)",
+    y = "Treatment cost (US$/ha)",
+    fill = "Median net return\n(US$/ha)"
+  ) +
+  th
+```
+
+## Probability of positive return
+
+Management scenarios are compared according to their simulated probability of producing a positive incremental return.
+
+```{r positive-return-figure}
+fig_probability <- ggplot(
+  economic_summary,
+  aes(
+    reorder(scenario, probability_positive_return_pct),
+    probability_positive_return_pct
+  )
+) +
+  geom_col(fill = "#355070") +
+  coord_flip() +
+  labs(x = NULL, y = "Probability of positive return (%)") +
+  theme_bw(base_size = 12)
+```
+
+## Net return by scenario
+
+The distribution of incremental economic returns is compared across management scenarios.
+
+```{r net-return-figure}
+fig_return <- ggplot(
+  economic_simulation,
+  aes(scenario, net_return_usd_ha)
+) +
+  geom_hline(yintercept = 0, linetype = 2, color = "#B2182B") +
+  geom_boxplot(outlier.shape = NA, fill = "grey85") +
+  coord_flip() +
+  labs(x = NULL, y = "Incremental net return (US$/ha)") +
+  theme_bw(base_size = 12)
+```
+
+## Yield gain by scenario
+
+This figure summarizes the simulated yield benefit associated with each management strategy.
+
+```{r yield-gain-figure}
+fig_gain <- ggplot(
+  economic_simulation,
+  aes(scenario, yield_gain_kg_ha)
+) +
+  geom_hline(yintercept = 0, linetype = 2) +
+  geom_boxplot(outlier.shape = NA, fill = "#B8C0D9") +
+  coord_flip() +
+  labs(x = NULL, y = "Yield gain (kg/ha)") +
+  theme_bw(base_size = 12)
+```
+
+## Export figures
+
+All main economic and sensitivity-analysis figures are saved as publication-quality PNG files.
+
+```{r export-figures}
+ggsave(
+  file.path(OUTPUT_DIR, "Fig1_probability_positive_return.png"),
+  fig_probability, width = 9, height = 5.5, dpi = 300
+)
+
+ggsave(
+  file.path(OUTPUT_DIR, "Fig2_net_return_by_scenario.png"),
+  fig_return, width = 9, height = 5.5, dpi = 300
+)
+
+ggsave(
+  file.path(OUTPUT_DIR, "Fig3_yield_gain_by_scenario.png"),
+  fig_gain, width = 9, height = 5.5, dpi = 300
+)
+
+ggsave(
+  file.path(OUTPUT_DIR, "Fig4_discrete_probability_heatmap.png"),
+  fig_heat_probability, width = 13, height = 8.5, dpi = 300
+)
+
+ggsave(
+  file.path(OUTPUT_DIR, "Fig5_discrete_net_return_heatmap.png"),
+  fig_heat_net_return, width = 13, height = 8.5, dpi = 300
+)
+```
+
+## Final output
+
+The figures, diagnostic results, scenario summaries, and generated output files are displayed at the end of the analysis.
+
+```{r final-output}
+print(fig_probability)
+print(fig_return)
+print(fig_gain)
+print(fig_heat_probability)
+print(fig_heat_net_return)
+print(diagnostic)
+print(economic_summary, n = Inf, width = Inf)
+print(list.files(OUTPUT_DIR))
+invisible(gc())
+```
+
+
 ```{r}
-library(dplyr)
+unique(economic_simulation$scenario)
 
-set.seed(456)
-
-n_sim <- 10000L
-
-# ============================================================================
-# 1. SORTEAR OS INDICES
-# ============================================================================
-
-indice_sorteado <- sample(
-  simulacao_indice$indice_intensidade,
-  size = n_sim,
-  replace = TRUE
-)
-
-
-# ============================================================================
-# 2. SORTEAR OS PARES INTERCEPTO-SLOPE
-# ============================================================================
-
-pos_coef <- sample(
-  seq_len(nrow(coeficientes_simulados)),
-  size = n_sim,
-  replace = TRUE
-)
-
-
-# ============================================================================
-# 3. GERAR CUSTO, PRECO E EFICACIA
-# ============================================================================
-
-simulacao_economica <- data.frame(
-  simulacao_id = seq_len(n_sim),
-
-  Intercept =
-    coeficientes_simulados$Intercept[pos_coef],
-
-  Slope =
-    coeficientes_simulados$Slope[pos_coef],
-
-  # Índice sem intervenção
-  sn_res = indice_sorteado,
-
-  # Eficácia proporcional do controle
-  lambda = runif(
-    n_sim,
-    min = 0.40,
-    max = 0.80
-  ),
-
-  # Exemplo de custo entre 60 e 180
-  C = runif(
-    n_sim,
-    min = 60,
-    max = 180
-  ),
-
-  # Substitua pela unidade correta do preço
-  soy_price = 0.40
-)
+summary(economic_simulation$b1)
+economic_simulation |>
+  filter(b0 > 4000) |> 
+  filter(!scenario == "Calendário (7/21/35 d; ef. 70%; residual 14 d)") |> 
+  ggplot(aes(yield_gain_kg_ha))+
+  geom_histogram(bins = 12, color = "white", fill = "orange2")+
+  facet_wrap(~scenario,ncol = 3)+
+  theme_bw()+
+  labs(x = "Yield protection (kg ha)", y = "Frequency")
 ```
