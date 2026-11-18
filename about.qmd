@@ -39,9 +39,14 @@ ts2 = ts %>%
 cor(ts2$indice_intensidade, ts2$prod)
 
 ts %>% 
-  ggplot(aes(indice_intensidade, prod, group = ensaio_id))+
+  ggplot(aes(sev_final, prod, group = ensaio_id))+
   geom_point()+
   geom_smooth(se = F, method = "lm")
+```
+```{r}
+ts |> 
+  ggplot(aes(sev_final))+
+  geom_histogram(bins = 12)
 ```
 
 ```{r}
@@ -587,6 +592,140 @@ reg_plot = ts|>
   labs(x = "Disease severity (%)", y = "Cotton yield (kg ha)",
        title = "")
 ```
+## INDICE
+### Yield losses
+```{r}
+summary(ts$indice_intensidade)
+```
+
+```{r}
+sev  = data.frame(sev = seq(-1.50,4.10, by = 0.10))
+#yield = data.frame(yld = seq(2000,8000,by = 500))
+yield = seq(2000, 8000,length.out = 200)
+price = data.frame(price = seq(1000,1500, by = 100))
+#slope = data.frame(slope = seq(18,33, by = 3))
+slope = seq(158, 366,length.out = 200)
+
+combined_data <- expand.grid(slope = slope, sev = sev$sev, yld = yield, price = price$price)
+
+ylmer_simu_min = combined_data %>% 
+  mutate(loss =((((slope/5043.49)*4.10)*yld)))
+
+summary(ylmer_simu_min$loss)
+
+yl_plot_ind = ylmer_simu_min %>%
+  ggplot(aes(slope,yld, fill = loss)) +
+  #geom_tile(color = "white", size = 0.8) +
+  geom_raster()+
+  scale_x_continuous(breaks = seq(158, 366, by = 30)) +
+  scale_y_continuous(breaks = seq(2000, 8000, by = 1000)) +
+  #scale_fill_viridis_b(option = "E", 
+   #                  guide = guide_colorbar(barwidth = 0.3, barheight = 8), 
+    #                 breaks = seq(0, 3000, by = 250))+
+ scale_fill_stepsn(
+  colours = c(
+    "#1F5D42",
+    "#43805A",
+    "#72A06A",
+    "#A8BC82",
+    "#D5D19B",
+    "#E8D3A5",
+    "#D5A373",
+    "#B36A4C",
+    "#854236",
+    "#55252A"
+  ),
+  breaks = seq(0, 3000, by = 250),
+  limits = c(0, 3000),
+  guide = guide_colorbar(
+    barwidth = 0.3,
+    barheight = 8
+  )
+)+
+   #geom_text(aes(label = as.integer(loss)),
+   # size = 3, colour = "white")+
+  theme_minimal_grid(font_size = 12) +
+  labs(
+    y = "Attainable yield (kg/ha)",
+    x = "",
+    fill = "(kg/ha)"
+  )+
+   theme(text = element_text(size = 12),
+    axis.text.x = element_blank(),
+    axis.title = element_text(size = 12, face = "bold"),
+    strip.text = element_text(size= 12, vjust = -1),
+    #axis.text.y = element_text(hjust = -3),
+   # axis.text.x = element_text(vjust = 3),
+    legend.position = "right",
+    legend.justification = 0.5,
+    panel.grid = element_blank())
+
+yl_plot_ind
+```
+
+## SEV FINAL
+### Yield losses
+```{r}
+sev  = data.frame(sev = seq(5,60, by = 10))
+#yield = data.frame(yld = seq(2000,8000,by = 500))
+yield = seq(2000, 8000,length.out = 200)
+price = data.frame(price = seq(1000,1500, by = 100))
+#slope = data.frame(slope = seq(18,33, by = 3))
+slope = seq(18, 33,length.out = 200)
+
+combined_data <- expand.grid(slope = slope, sev = sev$sev, yld = yield, price = price$price)
+
+ylmer_simu_min = combined_data %>% 
+  mutate(loss =((((slope/5445.209)*60)*yld)))
+
+
+yl_plot = ylmer_simu_min %>%
+  ggplot(aes(slope,yld, fill = loss)) +
+  #geom_tile(color = "white", size = 0.8) +
+  geom_raster()+
+  scale_x_continuous(breaks = seq(18, 33, by = 3)) +
+  scale_y_continuous(breaks = seq(2000, 8000, by = 1000)) +
+  #scale_fill_viridis_b(option = "E", 
+   #                  guide = guide_colorbar(barwidth = 0.3, barheight = 8), 
+    #                 breaks = seq(0, 3000, by = 250))+
+ scale_fill_stepsn(
+  colours = c(
+    "#1F5D42",
+    "#43805A",
+    "#72A06A",
+    "#A8BC82",
+    "#D5D19B",
+    "#E8D3A5",
+    "#D5A373",
+    "#B36A4C",
+    "#854236",
+    "#55252A"
+  ),
+  breaks = seq(0, 3000, by = 250),
+  limits = c(0, 3000),
+  guide = guide_colorbar(
+    barwidth = 0.3,
+    barheight = 8
+  )
+)+
+   #geom_text(aes(label = as.integer(loss)),
+   # size = 3, colour = "white")+
+  theme_minimal_grid(font_size = 12) +
+  labs(
+    y = "Attainable yield (kg/ha)",
+    x = "",
+    fill = "(kg/ha)"
+  )+
+   theme(text = element_text(size = 12),
+    axis.text.x = element_blank(),
+    axis.title = element_text(size = 12, face = "bold"),
+    strip.text = element_text(size= 12, vjust = -1),
+    #axis.text.y = element_text(hjust = -3),
+   # axis.text.x = element_text(vjust = 3),
+    legend.position = "right",
+    legend.justification = 0.5,
+    panel.grid = element_blank())
+```
 ### Economic losses
 
 ```{r}
@@ -646,69 +785,6 @@ ec_plot = ylmer_simu_min %>%
     strip.text = element_text(size= 12, vjust = -1),
     #axis.text.y = element_text(hjust = -3),
     axis.text.x = element_text(vjust = 3),
-    legend.position = "right",
-    legend.justification = 0.5,
-    panel.grid = element_blank())
-```
-
-### Yield losses
-```{r}
-sev  = data.frame(sev = seq(5,60, by = 10))
-#yield = data.frame(yld = seq(2000,8000,by = 500))
-yield = seq(2000, 8000,length.out = 200)
-price = data.frame(price = seq(1000,1500, by = 100))
-#slope = data.frame(slope = seq(18,33, by = 3))
-slope = seq(18, 33,length.out = 200)
-
-combined_data <- expand.grid(slope = slope, sev = sev$sev, yld = yield, price = price$price)
-
-ylmer_simu_min = combined_data %>% 
-  mutate(loss =((((slope/5445.209)*60)*yld)))
-
-
-yl_plot = ylmer_simu_min %>%
-  ggplot(aes(slope,yld, fill = loss)) +
-  #geom_tile(color = "white", size = 0.8) +
-  geom_raster()+
-  scale_x_continuous(breaks = seq(18, 33, by = 3)) +
-  scale_y_continuous(breaks = seq(2000, 8000, by = 1000)) +
-  #scale_fill_viridis_b(option = "E", 
-   #                  guide = guide_colorbar(barwidth = 0.3, barheight = 8), 
-    #                 breaks = seq(0, 3000, by = 250))+
- scale_fill_stepsn(
-  colours = c(
-    "#1F5D42",
-    "#43805A",
-    "#72A06A",
-    "#A8BC82",
-    "#D5D19B",
-    "#E8D3A5",
-    "#D5A373",
-    "#B36A4C",
-    "#854236",
-    "#55252A"
-  ),
-  breaks = seq(0, 3000, by = 250),
-  limits = c(0, 3000),
-  guide = guide_colorbar(
-    barwidth = 0.3,
-    barheight = 8
-  )
-)+
-   #geom_text(aes(label = as.integer(loss)),
-   # size = 3, colour = "white")+
-  theme_minimal_grid(font_size = 12) +
-  labs(
-    y = "Attainable yield (kg/ha)",
-    x = "",
-    fill = "(kg/ha)"
-  )+
-   theme(text = element_text(size = 12),
-    axis.text.x = element_blank(),
-    axis.title = element_text(size = 12, face = "bold"),
-    strip.text = element_text(size= 12, vjust = -1),
-    #axis.text.y = element_text(hjust = -3),
-   # axis.text.x = element_text(vjust = 3),
     legend.position = "right",
     legend.justification = 0.5,
     panel.grid = element_blank())
