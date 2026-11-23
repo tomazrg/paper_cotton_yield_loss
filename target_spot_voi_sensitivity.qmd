@@ -1,0 +1,3056 @@
+---
+title: "Target Spot Yield Analyses: Value of Information and Global Sensitivity"
+format:
+  html:
+    toc: true
+    code-fold: false
+editor: visual
+execute:
+  warning: false
+  message: false
+---
+
+# Purpose
+
+This document extends the existing target spot damage and fungicide break-even workflow with two decision analyses: the expected value of information about untreated severity and a global sensitivity analysis of net return. Yield gain and program cost remain in arrobas per hectare (\@/ha), where one arroba equals 15 kg.
+
+# Theme and common functions
+
+The common theme uses Arial when available, Liberation Sans as the Linux-compatible fallback, and a generic sans-serif family otherwise. All article figures are exported as 300-dpi PNG files with the existing `salva()` helper.
+
+```{r figure-theme}
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(ggplot2)
+  library(lme4)
+  library(MASS)
+  library(patchwork)
+  library(readr)
+  library(tidyr)
+})
+
+B <- "."
+dir.create(file.path(B, "outputs"), showWarnings = FALSE)
+
+FONTE_FIG <- local({
+  f <- tryCatch(
+    unique(systemfonts::system_fonts()$family),
+    error = function(e) character()
+  )
+
+  if ("Arial" %in% f) {
+    "Arial"
+  } else if ("Liberation Sans" %in% f) {
+    "Liberation Sans"
+  } else {
+    "sans"
+  }
+})
+
+theme_paper <- function(base_size = 12) {
+  theme_classic(
+    base_size = base_size,
+    base_family = FONTE_FIG
+  ) %+replace%
+    theme(
+      axis.line = element_line(
+        linewidth = 0.3,
+        colour = "grey15"
+      ),
+      axis.ticks = element_line(
+        linewidth = 0.3,
+        colour = "grey15"
+      ),
+      axis.text = element_text(
+        colour = "grey15",
+        size = rel(0.9)
+      ),
+      axis.title = element_text(colour = "grey5"),
+      strip.background = element_blank(),
+      strip.text = element_text(
+        face = "bold",
+        hjust = 0,
+        size = rel(0.95),
+        margin = margin(2, 0, 4, 0)
+      ),
+      legend.key.size = unit(0.38, "cm"),
+      legend.title = element_text(size = rel(0.9)),
+      legend.text = element_text(size = rel(0.85)),
+      legend.background = element_blank(),
+      panel.spacing = unit(0.8, "lines"),
+      plot.margin = margin(6, 10, 6, 6)
+    )
+}
+
+salva <- function(p, arq, w, h) {
+  ggsave(
+    filename = arq,
+    plot = p,
+    width = w,
+    height = h,
+    dpi = 300,
+    device = ragg::agg_png,
+    bg = "white"
+  )
+}
+
+COR_NEG <- "#3B6E9C"
+COR_POS <- "#B5452F"
+COR_NEUTRA <- "#A86F3A"
+```
+
+# Damage model and observed fungicide efficacy
+
+The primary model is unchanged: treatment means are retained only for trials with at least a five-percentage-point range in maximum severity, and yield is modeled as a function of maximum severity with trial-specific intercepts and slopes. Fungicide efficacy is calculated relative to the untreated check within each trial.
+
+```{r decision-data-model}
+set.seed(2026)
+
+AMPL_MIN <- 5
+
+d <- read.csv(
+  file.path(B, "mancha_alvo_parcelas_2022-2026.csv"),
+  encoding = "UTF-8"
+)
+
+d <- d[
+  complete.cases(d[, c("prod", "sev_max")]),
+]
+
+a <- aggregate(
+  cbind(prod, sev_max) ~ ensaio_id + safra + trat,
+  data = d,
+  FUN = mean
+)
+
+amp <- tapply(
+  a$sev_max,
+  a$ensaio_id,
+  function(x) diff(range(x))
+)
+
+a <- a[
+  a$ensaio_id %in% names(amp)[amp >= AMPL_MIN],
+]
+a$ensaio_id <- factor(a$ensaio_id)
+
+ctl <- lmerControl(
+  optimizer = "bobyqa",
+  optCtrl = list(maxfun = 100000)
+)
+
+m <- lmer(
+  prod ~ sev_max + (1 + sev_max | ensaio_id),
+  data = a,
+  REML = TRUE,
+  control = ctl
+)
+
+t1 <- a[
+  a$trat == 1,
+  c("ensaio_id", "sev_max", "prod")
+]
+names(t1)[2:3] <- c("sev_test", "prod_test")
+
+e <- merge(
+  a[a$trat != 1, ],
+  t1,
+  by = "ensaio_id"
+)
+
+e <- e %>%
+  mutate(
+    eficacia = pmin(
+      pmax(1 - sev_max / sev_test, 0),
+      1
+    ),
+    ganho_obs = prod - prod_test
+  )
+
+eficacia_pool <- e$eficacia[
+  is.finite(e$eficacia) &
+    e$eficacia >= 0 &
+    e$eficacia <= 1
+]
+
+severity_prior <- t1 %>%
+  distinct(ensaio_id, sev_test) %>%
+  filter(is.finite(sev_test), sev_test >= 0)
+
+if (length(eficacia_pool) == 0L) {
+  stop("No finite fungicide-efficacy values were available.")
+}
+
+if (nrow(severity_prior) == 0L) {
+  stop("No untreated-severity values were available.")
+}
+
+write_csv(
+  e,
+  file.path(
+    B,
+    "outputs",
+    "equilibrio_eficacia_tratamentos.csv"
+  )
+)
+
+cat(
+  nrow(a), "treatment means in",
+  nlevels(a$ensaio_id), "trials\n"
+)
+cat(
+  "Median efficacy =",
+  round(median(eficacia_pool), 2),
+  "; untreated-severity prior n =",
+  nrow(severity_prior), "trials\n"
+)
+```
+
+The helper below samples both fixed-effect uncertainty and between-trial slope heterogeneity. The returned value is the trial-specific slope (b) in the gain equation (G=-bCS_0).
+
+```{r slope-sampling-helper}
+draw_damage_slopes <- function(n, seed = NULL) {
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  fixed_draws <- MASS::mvrnorm(
+    n = n,
+    mu = lme4::fixef(m),
+    Sigma = as.matrix(stats::vcov(m)),
+    empirical = FALSE
+  )
+
+  random_draws <- MASS::mvrnorm(
+    n = n,
+    mu = c(
+      random_intercept = 0,
+      random_slope = 0
+    ),
+    Sigma = as.matrix(
+      lme4::VarCorr(m)$ensaio_id
+    ),
+    empirical = FALSE
+  )
+
+  fixed_draws[, 2] + random_draws[, 2]
+}
+```
+
+# Existing break-even simulation
+
+This section preserves the existing object names and units. The matrix `G` contains simulated yield gains over untreated severity, and `P` contains the probability that gain equals or exceeds each program cost.
+
+```{r breakeven-simulation}
+set.seed(2026)
+
+N <- 40000L
+N_PLOT <- 3000L
+S0 <- seq(0, 60, by = 0.5)
+K <- seq(0, 80, by = 1)
+
+b <- draw_damage_slopes(N)
+C <- sample(
+  eficacia_pool,
+  size = N,
+  replace = TRUE
+)
+
+G <- outer(-b * C, S0)
+
+P <- sapply(
+  K,
+  function(k) colMeans(G >= k)
+)
+
+pr <- expand.grid(
+  sev_testemunha = S0,
+  custo_arrobas_ha = K
+)
+pr$P_compensa <- as.vector(P)
+
+ganho <- data.frame(
+  sev_testemunha = S0,
+  ganho_mediano = apply(
+    G,
+    2,
+    median,
+    na.rm = TRUE
+  ),
+  q10 = apply(
+    G,
+    2,
+    quantile,
+    probs = 0.10,
+    na.rm = TRUE
+  ),
+  q90 = apply(
+    G,
+    2,
+    quantile,
+    probs = 0.90,
+    na.rm = TRUE
+  )
+)
+
+set.seed(2027)
+pos_sim <- sample(
+  seq_len(N),
+  size = N_PLOT,
+  replace = FALSE
+)
+sev_test_simulada <- runif(
+  N_PLOT,
+  min = min(S0),
+  max = max(S0)
+)
+
+ganho_simulado <- data.frame(
+  simulacao_id = seq_len(N_PLOT),
+  sev_testemunha = sev_test_simulada,
+  slope_dano = b[pos_sim],
+  eficacia = C[pos_sim]
+) %>%
+  mutate(
+    ganho_predito =
+      -slope_dano * eficacia * sev_testemunha
+  )
+
+write_csv(
+  merge(pr, ganho, by = "sev_testemunha"),
+  file.path(
+    B,
+    "outputs",
+    "equilibrio_probabilidades.csv"
+  )
+)
+
+write_csv(
+  ganho_simulado,
+  file.path(
+    B,
+    "outputs",
+    "equilibrio_ganhos_simulados.csv"
+  )
+)
+```
+
+Panel A displays the simulated gain distribution and observed treatment gains. Panel B maps the break-even probability over untreated severity and program cost.
+
+```{r breakeven-figure}
+pA_break_even <- ggplot() +
+  geom_hline(
+    yintercept = 0,
+    linetype = 2,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_point(
+    data = ganho_simulado,
+    aes(
+      x = sev_testemunha,
+      y = ganho_predito
+    ),
+    colour = "#7FA7C9",
+    size = 2,
+    alpha = 0.12
+  ) +
+  geom_point(
+    data = e,
+    aes(
+      x = sev_test,
+      y = ganho_obs
+    ),
+    position = position_jitter(
+      width = 0.25,
+      height = 0,
+      seed = 456
+    ),
+    shape = 21,
+    fill = "grey75",
+    colour = "grey25",
+    stroke = 0.25,
+    size = 2,
+    alpha = 0.65
+  ) +
+  geom_ribbon(
+    data = ganho,
+    aes(
+      x = sev_testemunha,
+      ymin = q10,
+      ymax = q90
+    ),
+    inherit.aes = FALSE,
+    fill = "#3B6E9C",
+    alpha = 0.16
+  ) +
+  geom_line(
+    data = ganho,
+    aes(
+      x = sev_testemunha,
+      y = ganho_mediano
+    ),
+    inherit.aes = FALSE,
+    colour = "#3B6E9C",
+    linewidth = 1
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 60, by = 10),
+    limits = c(0, 60),
+    expand = expansion(
+      mult = c(0.01, 0.02)
+    )
+  ) +
+  labs(
+    x = paste0(
+      "Maximum severity in the ",
+      "untreated check (%)"
+    ),
+    y = paste0(
+      "Yield gain from the ",
+      "spray program (@/ha)"
+    ),
+    tag = "A"
+  ) +
+  theme_paper() +
+  theme(
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+pB_break_even <- ggplot(
+  pr,
+  aes(
+    x = sev_testemunha,
+    y = custo_arrobas_ha,
+    fill = P_compensa
+  )
+) +
+  geom_raster(interpolate = TRUE) +
+  geom_contour(
+    aes(z = P_compensa),
+    breaks = c(0.50, 0.80),
+    colour = "white",
+    linewidth = 0.55
+  ) +
+  scale_fill_gradientn(
+    colours = c(
+      "#5E3A1E",
+      "#A86F3A",
+      "#D8B07A",
+      "#F1E4C8",
+      "#7FA7C9",
+      "#3B6E9C"
+    ),
+    values = scales::rescale(
+      c(0, 0.20, 0.40, 0.50, 0.75, 1)
+    ),
+    limits = c(0, 1),
+    breaks = c(0, 0.25, 0.50, 0.75, 1),
+    labels = c(
+      "0%",
+      "25%",
+      "50%",
+      "75%",
+      "100%"
+    ),
+    name = "P(gain ≥ cost)",
+    guide = guide_colorbar(
+      barwidth = 0.35,
+      barheight = 7,
+      ticks = TRUE
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 60, by = 10),
+    expand = c(0, 0)
+  ) +
+  scale_y_continuous(
+    breaks = seq(0, 80, by = 10),
+    expand = c(0, 0)
+  ) +
+  labs(
+    x = paste0(
+      "Maximum severity in the ",
+      "untreated check (%)"
+    ),
+    y = "Program cost (@/ha)",
+    tag = "B"
+  ) +
+  theme_paper() +
+  theme(
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+fig_break_even <-
+  pA_break_even +
+  pB_break_even +
+  plot_layout(widths = c(1, 1))
+
+salva(
+  fig_break_even,
+  file.path(
+    B,
+    "outputs",
+    "fig_ponto_equilibrio.png"
+  ),
+  w = 12,
+  h = 6
+)
+
+fig_break_even
+```
+
+# Value-of-information curve
+
+## Primary risk-neutral value
+
+The severity prior is the empirical distribution of untreated trial means, with one value per trial. The analysis treats exact knowledge of untreated severity as the information source while retaining uncertainty in damage slope and fungicide efficacy.
+
+For program cost (K), the decision without severity information is based on the unconditional expected gain. With severity information, the program is applied only when the conditional expected gain at the observed severity exceeds (K). The difference is the expected value of severity information and is expressed in \@/ha.
+
+```{r value-information-risk-neutral}
+set.seed(2030)
+
+N_VOI <- 50000L
+K_VOI <- seq(0, 80, by = 1)
+
+b_voi <- draw_damage_slopes(N_VOI)
+C_voi <- sample(
+  eficacia_pool,
+  size = N_VOI,
+  replace = TRUE
+)
+S_voi <- sample(
+  severity_prior$sev_test,
+  size = N_VOI,
+  replace = TRUE
+)
+
+unit_gain_voi <- -b_voi * C_voi
+mean_unit_gain <- mean(
+  unit_gain_voi,
+  na.rm = TRUE
+)
+mean_severity <- mean(
+  S_voi,
+  na.rm = TRUE
+)
+
+voi_curve <- bind_rows(
+  lapply(
+    K_VOI,
+    function(k) {
+      conditional_net_benefit <-
+        mean_unit_gain * S_voi - k
+
+      value_with_information <- mean(
+        pmax(
+          conditional_net_benefit,
+          0
+        ),
+        na.rm = TRUE
+      )
+
+      value_without_information <- max(
+        mean_unit_gain * mean_severity - k,
+        0
+      )
+
+      data.frame(
+        custo_arrobas_ha = k,
+        retorno_com_informacao =
+          value_with_information,
+        retorno_sem_informacao =
+          value_without_information,
+        valor_informacao =
+          value_with_information -
+          value_without_information,
+        decisao_sem_informacao = ifelse(
+          mean_unit_gain * mean_severity >= k,
+          "Apply",
+          "Do not apply"
+        )
+      )
+    }
+  )
+)
+
+write_csv(
+  voi_curve,
+  file.path(
+    B,
+    "outputs",
+    "valor_informacao_curva.csv"
+  )
+)
+
+print(
+  voi_curve %>%
+    filter(
+      custo_arrobas_ha %in%
+        c(10, 20, 30, 40)
+    )
+)
+```
+
+Panel A compares expected net return under the two decisions. Panel B gives the expected value of exact severity information at each program cost.
+
+```{r value-information-figure}
+voi_return_long <- voi_curve %>%
+  dplyr::select(
+    custo_arrobas_ha,
+    retorno_com_informacao,
+    retorno_sem_informacao
+  ) %>%
+  tidyr::pivot_longer(
+    cols = dplyr::starts_with("retorno_"),
+    names_to = "information",
+    values_to = "expected_net_return"
+  ) %>%
+  dplyr::mutate(
+    information = dplyr::recode(
+      information,
+      retorno_com_informacao =
+        "With untreated-severity information",
+      retorno_sem_informacao =
+        "Without untreated-severity information"
+    )
+  )
+
+pA_voi <- ggplot(
+  voi_return_long,
+  aes(
+    x = custo_arrobas_ha,
+    y = expected_net_return,
+    colour = information
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_line(linewidth = 1) +
+  scale_colour_manual(
+    values = c(
+      "With untreated-severity information" =
+        COR_NEG,
+      "Without untreated-severity information" =
+        COR_NEUTRA
+    ),
+    name = NULL
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 80, by = 10)
+  ) +
+  labs(
+    x = "Program cost (@/ha)",
+    y = "Expected net return (@/ha)",
+    tag = "A"
+  ) +
+  theme_paper() +
+  theme(
+    legend.position = "top",
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+pB_voi <- ggplot(
+  voi_curve,
+  aes(
+    x = custo_arrobas_ha,
+    y = valor_informacao
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_area(
+    fill = COR_NEG,
+    alpha = 0.18
+  ) +
+  geom_line(
+    colour = COR_NEG,
+    linewidth = 1
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 80, by = 10)
+  ) +
+  labs(
+    x = "Program cost (@/ha)",
+    y = paste0(
+      "Expected value of severity ",
+      "information (@/ha)"
+    ),
+    tag = "B"
+  ) +
+  theme_paper() +
+  theme(
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+fig_value_information <-
+  pA_voi +
+  pB_voi +
+  plot_layout(widths = c(1, 1))
+
+salva(
+  fig_value_information,
+  file.path(
+    B,
+    "outputs",
+    "fig_valor_informacao.png"
+  ),
+  w = 10,
+  h = 4.8
+)
+
+fig_value_information
+```
+
+## Probability-threshold decision rules
+
+This supplementary analysis applies the program when the break-even probability reaches 50%, 80%, or 90%. The reported quantity is the incremental expected net return produced by severity-specific decisions relative to one unconditional decision. Because these probability constraints are not identical to maximizing expected return, their incremental value is not mathematically required to be non-negative.
+
+```{r value-information-risk-rules}
+P_STAR <- c(0.50, 0.80, 0.90)
+
+gain_voi <- unit_gain_voi * S_voi
+
+voi_risk_rules <- bind_rows(
+  lapply(
+    K_VOI,
+    function(k) {
+      k_position <- which.min(abs(K - k))
+
+      conditional_probability <- approx(
+        x = S0,
+        y = P[, k_position],
+        xout = S_voi,
+        rule = 2
+      )$y
+
+      unconditional_probability <- mean(
+        gain_voi >= k,
+        na.rm = TRUE
+      )
+
+      bind_rows(
+        lapply(
+          P_STAR,
+          function(p_star) {
+            apply_with_information <-
+              conditional_probability >= p_star
+            apply_without_information <-
+              unconditional_probability >= p_star
+
+            expected_conditional_net <-
+              mean_unit_gain * S_voi - k
+
+            value_with_information <- mean(
+              ifelse(
+                apply_with_information,
+                expected_conditional_net,
+                0
+              ),
+              na.rm = TRUE
+            )
+
+            value_without_information <- if (
+              apply_without_information
+            ) {
+              mean(
+                expected_conditional_net,
+                na.rm = TRUE
+              )
+            } else {
+              0
+            }
+
+            data.frame(
+              custo_arrobas_ha = k,
+              limiar_probabilidade = p_star,
+              probabilidade_sem_informacao =
+                unconditional_probability,
+              retorno_com_informacao =
+                value_with_information,
+              retorno_sem_informacao =
+                value_without_information,
+              valor_incremental =
+                value_with_information -
+                value_without_information,
+              proporcao_campos_tratados = mean(
+                apply_with_information
+              )
+            )
+          }
+        )
+      )
+    }
+  )
+)
+
+write_csv(
+  voi_risk_rules,
+  file.path(
+    B,
+    "outputs",
+    "valor_informacao_regras_risco.csv"
+  )
+)
+
+p_voi_risk <- voi_risk_rules %>%
+  mutate(
+    limiar_probabilidade = factor(
+      limiar_probabilidade,
+      levels = P_STAR,
+      labels = paste0(
+        100 * P_STAR,
+        "% break-even probability"
+      )
+    )
+  ) %>%
+  ggplot(
+    aes(
+      x = custo_arrobas_ha,
+      y = valor_incremental,
+      colour = limiar_probabilidade
+    )
+  ) +
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_line(linewidth = 0.9) +
+  scale_colour_manual(
+    values = c(
+      "#7FA7C9",
+      "#3B6E9C",
+      "#5E3A1E"
+    ),
+    name = NULL
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 80, by = 10)
+  ) +
+  labs(
+    x = "Program cost (@/ha)",
+    y = paste0(
+      "Incremental expected net return ",
+      "from severity information (@/ha)"
+    )
+  ) +
+  theme_paper() +
+  theme(legend.position = "top")
+
+salva(
+  p_voi_risk,
+  file.path(
+    B,
+    "outputs",
+    "fig_valor_informacao_regras_risco.png"
+  ),
+  w = 7.5,
+  h = 4.5
+)
+
+p_voi_risk
+```
+
+# Global sensitivity analysis
+
+Net return is evaluated as (R=-bCS_0-K). The uncertain inputs are damage slope, untreated severity, efficacy, and program cost. Cost is sampled uniformly from 0 to 80 \@/ha as a decision-scenario range; this is an explicit modeling choice rather than an estimated probability distribution.
+
+Price is not included because both gain and cost are already expressed in the same yield-equivalent unit. If the outcome is later converted to R$/ha or US$/ha, price can be added as another independent input.
+
+## Partial rank correlation coefficients
+
+PRCC measures the monotonic association between each input and net return after controlling for the ranked values of all other inputs. Approximate 95% confidence intervals use Fisher's transformation.
+
+```{r global-sensitivity-prcc}
+set.seed(2040)
+
+N_SENS <- 20000L
+COST_RANGE <- c(0, 80)
+
+sim_sensibilidade <- data.frame(
+  slope_dano = sample(
+    -b,
+    N_SENS,
+    replace = TRUE
+  ),
+  severidade = sample(
+    severity_prior$sev_test,
+    N_SENS,
+    replace = TRUE
+  ),
+  eficacia = sample(
+    eficacia_pool,
+    N_SENS,
+    replace = TRUE
+  ),
+  custo = runif(
+    N_SENS,
+    min = COST_RANGE[1],
+    max = COST_RANGE[2]
+  )
+) %>%
+  mutate(
+    ganho_arroba_ha =
+      slope_dano * eficacia * severidade,
+    retorno_liquido =
+      ganho_arroba_ha - custo
+  )
+
+INPUT_LABELS <- c(
+  slope_dano = "Damage slope",
+  severidade = "Untreated severity",
+  eficacia = "Fungicide efficacy",
+  custo = "Program cost"
+)
+
+prcc_inputs <- names(INPUT_LABELS)
+
+ranked_sensitivity <- sim_sensibilidade %>%
+  transmute(
+    across(
+      all_of(c(
+        prcc_inputs,
+        "retorno_liquido"
+      )),
+      rank,
+      ties.method = "average"
+    )
+  )
+
+partial_rank_correlation <- function(
+    data,
+    focal,
+    outcome,
+    all_inputs) {
+  controls <- setdiff(all_inputs, focal)
+
+  focal_formula <- reformulate(
+    controls,
+    response = focal
+  )
+  outcome_formula <- reformulate(
+    controls,
+    response = outcome
+  )
+
+  focal_residual <- residuals(
+    lm(focal_formula, data = data)
+  )
+  outcome_residual <- residuals(
+    lm(outcome_formula, data = data)
+  )
+
+  cor(
+    focal_residual,
+    outcome_residual,
+    use = "complete.obs"
+  )
+}
+
+prcc_table <- bind_rows(
+  lapply(
+    prcc_inputs,
+    function(input_name) {
+      estimate <- partial_rank_correlation(
+        data = ranked_sensitivity,
+        focal = input_name,
+        outcome = "retorno_liquido",
+        all_inputs = prcc_inputs
+      )
+
+      n_complete <- nrow(ranked_sensitivity)
+      n_controls <- length(prcc_inputs) - 1L
+      fisher_se <- 1 / sqrt(
+        n_complete - n_controls - 3
+      )
+      fisher_z <- atanh(estimate)
+
+      t_statistic <- estimate * sqrt(
+        (n_complete - n_controls - 2) /
+          (1 - estimate^2)
+      )
+      degrees_freedom <-
+        n_complete - n_controls - 2
+
+      data.frame(
+        input = input_name,
+        label = unname(
+          INPUT_LABELS[input_name]
+        ),
+        PRCC = estimate,
+        confidence_lower = tanh(
+          fisher_z - 1.96 * fisher_se
+        ),
+        confidence_upper = tanh(
+          fisher_z + 1.96 * fisher_se
+        ),
+        p_value = 2 * pt(
+          -abs(t_statistic),
+          df = degrees_freedom
+        )
+      )
+    }
+  )
+) %>%
+  arrange(desc(abs(PRCC)))
+
+write_csv(
+  sim_sensibilidade,
+  file.path(
+    B,
+    "outputs",
+    "sensibilidade_global_simulacoes.csv"
+  )
+)
+
+write_csv(
+  prcc_table,
+  file.path(
+    B,
+    "outputs",
+    "sensibilidade_global_prcc.csv"
+  )
+)
+
+print(prcc_table)
+```
+
+## Sobol variance decomposition
+
+The Sobol analysis uses independent input distributions and a pick-freeze Monte Carlo estimator. First-order indices quantify each input's isolated contribution to output variance; total-order indices also include all interactions involving that input.
+
+```{r global-sensitivity-sobol}
+set.seed(2050)
+
+N_SOBOL <- 10000L
+
+empirical_quantile <- function(x, probability) {
+  as.numeric(
+    quantile(
+      x,
+      probs = probability,
+      names = FALSE,
+      type = 8,
+      na.rm = TRUE
+    )
+  )
+}
+
+transform_unit_inputs <- function(U) {
+  data.frame(
+    slope_dano = empirical_quantile(
+      -b,
+      U[, 1]
+    ),
+    severidade = empirical_quantile(
+      severity_prior$sev_test,
+      U[, 2]
+    ),
+    eficacia = empirical_quantile(
+      eficacia_pool,
+      U[, 3]
+    ),
+    custo = qunif(
+      U[, 4],
+      min = COST_RANGE[1],
+      max = COST_RANGE[2]
+    )
+  )
+}
+
+net_return_model <- function(input_data) {
+  with(
+    input_data,
+    slope_dano * eficacia * severidade - custo
+  )
+}
+
+U_A <- matrix(
+  runif(N_SOBOL * length(prcc_inputs)),
+  nrow = N_SOBOL,
+  ncol = length(prcc_inputs)
+)
+U_B <- matrix(
+  runif(N_SOBOL * length(prcc_inputs)),
+  nrow = N_SOBOL,
+  ncol = length(prcc_inputs)
+)
+
+X_A <- transform_unit_inputs(U_A)
+X_B <- transform_unit_inputs(U_B)
+
+y_A <- net_return_model(X_A)
+y_B <- net_return_model(X_B)
+output_variance <- var(c(y_A, y_B))
+
+sobol_table <- bind_rows(
+  lapply(
+    seq_along(prcc_inputs),
+    function(j) {
+      X_ABj <- X_A
+      X_ABj[[j]] <- X_B[[j]]
+      y_ABj <- net_return_model(X_ABj)
+
+      first_order <- 1 -
+        mean((y_B - y_ABj)^2) /
+        (2 * output_variance)
+
+      total_order <-
+        mean((y_A - y_ABj)^2) /
+        (2 * output_variance)
+
+      data.frame(
+        input = prcc_inputs[j],
+        label = unname(
+          INPUT_LABELS[prcc_inputs[j]]
+        ),
+        first_order = first_order,
+        total_order = total_order,
+        interaction_component =
+          total_order - first_order
+      )
+    }
+  )
+) %>%
+  arrange(desc(total_order))
+
+write_csv(
+  sobol_table,
+  file.path(
+    B,
+    "outputs",
+    "sensibilidade_global_sobol.csv"
+  )
+)
+
+print(sobol_table)
+```
+
+The left panel shows direction and strength of monotonic effects. The right panel compares first-order and total-order variance contributions.
+
+```{r global-sensitivity-figure}
+prcc_plot_data <- prcc_table %>%
+  mutate(
+    label = factor(
+      label,
+      levels = rev(label)
+    )
+  )
+
+pA_sensitivity <- ggplot(
+  prcc_plot_data,
+  aes(
+    x = PRCC,
+    y = label,
+    colour = PRCC > 0
+  )
+) +
+  geom_vline(
+    xintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_errorbar(
+    aes(
+      xmin = confidence_lower,
+      xmax = confidence_upper
+    ),
+    width = 0.16,
+    linewidth = 0.5
+  ) +
+  geom_point(size = 2.5) +
+  scale_colour_manual(
+    values = c(
+      `TRUE` = COR_POS,
+      `FALSE` = COR_NEG
+    ),
+    guide = "none"
+  ) +
+  coord_cartesian(xlim = c(-1, 1)) +
+  labs(
+    x = "Partial rank correlation coefficient",
+    y = NULL,
+    tag = "A"
+  ) +
+  theme_paper() +
+  theme(
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+sobol_plot_data <- sobol_table %>%
+  dplyr::select(
+    label,
+    first_order,
+    total_order
+  ) %>%
+  pivot_longer(
+    cols = c(first_order, total_order),
+    names_to = "index",
+    values_to = "value"
+  ) %>%
+  dplyr::mutate(
+    index = recode(
+      index,
+      first_order = "First order",
+      total_order = "Total order"
+    ),
+    label = factor(
+      label,
+      levels = rev(sobol_table$label)
+    )
+  )
+
+pB_sensitivity <- ggplot(
+  sobol_plot_data,
+  aes(
+    x = value,
+    y = label,
+    fill = index
+  )
+) +
+  geom_vline(
+    xintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+  geom_col(
+    position = position_dodge(width = 0.72),
+    width = 0.62
+  ) +
+  scale_fill_manual(
+    values = c(
+      "First order" = "#7FA7C9",
+      "Total order" = "#3B6E9C"
+    ),
+    name = NULL
+  ) +
+  labs(
+    x = "Sobol sensitivity index",
+    y = NULL,
+    tag = "B"
+  ) +
+  theme_paper() +
+  theme(
+    legend.position = "top",
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+fig_global_sensitivity <-
+  pA_sensitivity +
+  pB_sensitivity +
+  plot_layout(widths = c(1, 1))
+
+salva(
+  fig_global_sensitivity,
+  file.path(
+    B,
+    "outputs",
+    "fig_sensibilidade_global.png"
+  ),
+  w = 10,
+  h = 4.8
+)
+
+fig_global_sensitivity
+```
+
+# Output inventory
+
+The workflow creates the following decision-analysis outputs:
+
+- `outputs/valor_informacao_curva.csv`: risk-neutral expected returns and severity-information value by program cost.
+- `outputs/valor_informacao_regras_risco.csv`: supplementary 50%, 80%, and 90% probability-threshold decisions.
+- `outputs/sensibilidade_global_simulacoes.csv`: Monte Carlo inputs and net return used for PRCC.
+- `outputs/sensibilidade_global_prcc.csv`: PRCC estimates, confidence intervals, and p-values.
+- `outputs/sensibilidade_global_sobol.csv`: first-order, total-order, and interaction components.
+- `outputs/fig_valor_informacao.png`: primary value-of-information figure.
+- `outputs/fig_valor_informacao_regras_risco.png`: probability-threshold information-value figure.
+- `outputs/fig_sensibilidade_global.png`: PRCC and Sobol sensitivity figure.
+
+# Teste
+
+```{r}
+beta_slope <- lme4::fixef(
+  m
+)[["sev_max"]]
+
+se_slope <- sqrt(
+  stats::vcov(m)[
+    "sev_max",
+    "sev_max"
+  ]
+)
+
+slope_lower <-
+  beta_slope -
+  1.96 * se_slope
+
+slope_upper <-
+  beta_slope +
+  1.96 * se_slope
+
+
+slope_scenarios <- data.frame(
+  scenario = c(
+    "Stronger damage",
+    "Point estimate",
+    "Weaker damage"
+  ),
+
+  slope = c(
+    slope_lower,
+    beta_slope,
+    slope_upper
+  )
+)
+```
+
+```{r}
+severity_prior <- e %>%
+  dplyr::distinct(
+    ensaio_id,
+    sev_test
+  ) %>%
+  dplyr::filter(
+    is.finite(sev_test)
+  )
+```
+
+```{r}
+calcular_voi_slope <- function(
+    slope_value,
+    slope_label,
+    severity_prior,
+    efficacy_values,
+    cost_grid
+) {
+
+  severity_values <- severity_prior$sev_test
+
+  severity_values <- severity_values[
+    is.finite(severity_values)
+  ]
+
+  efficacy_values <- efficacy_values[
+    is.finite(efficacy_values)
+  ]
+
+  if (length(severity_values) == 0L) {
+    stop("No valid untreated-severity values were found.")
+  }
+
+  if (length(efficacy_values) == 0L) {
+    stop("No valid efficacy values were found.")
+  }
+
+  gain_matrix <- -slope_value *
+    outer(
+      severity_values,
+      efficacy_values,
+      FUN = "*"
+    )
+
+  expected_gain_by_severity <- rowMeans(
+    gain_matrix
+  )
+
+  expected_gain_without_information <- mean(
+    gain_matrix
+  )
+
+  dplyr::bind_rows(
+    lapply(
+      cost_grid,
+      function(cost) {
+
+        return_with_information <- mean(
+          pmax(
+            expected_gain_by_severity - cost,
+            0
+          )
+        )
+
+        return_without_information <- max(
+          expected_gain_without_information - cost,
+          0
+        )
+
+        value_of_information <-
+          return_with_information -
+          return_without_information
+
+        data.frame(
+          slope_scenario = slope_label,
+          slope = slope_value,
+          program_cost_arroba_ha = cost,
+          return_with_information =
+            return_with_information,
+          return_without_information =
+            return_without_information,
+          value_of_information =
+            max(value_of_information, 0)
+        )
+      }
+    )
+  )
+}
+```
+
+```{r}
+set.seed(123)
+
+voi_slope_sensitivity <- dplyr::bind_rows(
+  lapply(
+    seq_len(
+      nrow(slope_scenarios)
+    ),
+    function(i) {
+
+      calcular_voi_slope(
+        slope_value =
+          slope_scenarios$slope[i],
+
+        slope_label =
+          slope_scenarios$scenario[i],
+
+        severity_prior =
+          severity_prior,
+
+        efficacy_values =
+          e$eficacia,
+
+        cost_grid =
+          seq(
+            0,
+            80,
+            by = 1
+          )
+      )
+    }
+  )
+)
+```
+
+```{r}
+voi_slope_sensitivity %>%
+  dplyr::group_by(
+    slope_scenario
+  ) %>%
+  dplyr::summarise(
+    minimum_VOI =
+      min(value_of_information),
+
+    maximum_VOI =
+      max(value_of_information),
+
+    cost_at_maximum =
+      program_cost_arroba_ha[
+        which.max(
+          value_of_information
+        )
+      ],
+
+    .groups = "drop"
+  )
+```
+
+```{r}
+fig_voi_slope_sensitivity <- ggplot(
+  voi_slope_sensitivity,
+  aes(
+    x = program_cost_arroba_ha,
+    y = value_of_information,
+    colour = slope_scenario
+  )
+) +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey60"
+  ) +
+
+  geom_line(
+    linewidth = 1
+  ) +
+
+  scale_colour_manual(
+    values = c(
+      "Point estimate" = "#3B6E9C",
+      "Stronger damage" = "#5E3A1E",
+      "Weaker damage" = "#7FA7C9"
+    ),
+    breaks = c(
+      "Point estimate",
+      "Stronger damage",
+      "Weaker damage"
+    ),
+    name = "Damage slope"
+  ) +
+
+  scale_y_continuous(
+    limits = c(
+      0,
+      NA
+    ),
+    expand = expansion(
+      mult = c(
+        0,
+        0.05
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = paste0(
+      "Expected value of perfect severity ",
+      "information (@/ha)"
+    )
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "bottom"
+  )
+
+
+fig_voi_slope_sensitivity
+```
+
+## Mais simulacao
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(lme4)
+library(MASS)
+library(patchwork)
+
+
+# ============================================================================
+# 1. CONFIGURACOES
+# ============================================================================
+
+set.seed(123)
+
+N_SLOPE <- 50000L
+
+
+COR_INFO <- c(
+  "With untreated-severity information" = "#3B6E9C",
+  "Without untreated-severity information" = "#A86F3A"
+)
+
+
+COR_SLOPE <- c(
+  "Stronger damage" = "#7A4A21",
+  "Point estimate" = "#3B6E9C",
+  "Weaker damage" = "#86ADD0"
+)
+
+
+ORDEM_SLOPE <- c(
+  "Weaker damage",
+  "Point estimate",
+  "Stronger damage"
+)
+```
+
+```{r}
+# ============================================================================
+# 2. ESTIMATIVA E IC95% DO SLOPE POPULACIONAL
+# ============================================================================
+
+beta_slope <- unname(
+  lme4::fixef(m)[["sev_max"]]
+)
+
+
+se_slope <- sqrt(
+  stats::vcov(m)[
+    "sev_max",
+    "sev_max"
+  ]
+)
+
+
+slope_lower <- beta_slope -
+  1.96 * se_slope
+
+
+slope_upper <- beta_slope +
+  1.96 * se_slope
+
+
+slope_reference <- data.frame(
+  scenario = factor(
+    c(
+      "Stronger damage",
+      "Point estimate",
+      "Weaker damage"
+    ),
+    levels = c(
+      "Stronger damage",
+      "Point estimate",
+      "Weaker damage"
+    )
+  ),
+
+  slope = c(
+    slope_lower,
+    beta_slope,
+    slope_upper
+  )
+)
+
+
+print(slope_reference)
+```
+```{r}
+# ============================================================================
+# 3. SIMULACAO DA INCERTEZA DO SLOPE FIXO
+# ============================================================================
+
+set.seed(123)
+
+
+fe_slope <- MASS::mvrnorm(
+  n = N_SLOPE,
+  mu = lme4::fixef(m),
+  Sigma = as.matrix(
+    stats::vcov(m)
+  ),
+  empirical = FALSE
+)
+
+
+slope_distribution <- data.frame(
+  slope = fe_slope[, "sev_max"]
+)
+
+
+slope_summary <- slope_distribution %>%
+  dplyr::summarise(
+    n = dplyr::n(),
+
+    mean = mean(
+      slope,
+      na.rm = TRUE
+    ),
+
+    sd = sd(
+      slope,
+      na.rm = TRUE
+    ),
+
+    q025 = quantile(
+      slope,
+      0.025,
+      na.rm = TRUE
+    ),
+
+    median = median(
+      slope,
+      na.rm = TRUE
+    ),
+
+    q975 = quantile(
+      slope,
+      0.975,
+      na.rm = TRUE
+    ),
+
+    probability_positive = mean(
+      slope > 0,
+      na.rm = TRUE
+    )
+  )
+
+
+print(slope_summary)
+```
+
+```{r}
+# ============================================================================
+# 4. IDENTIFICAR O PICO DO VOI PRINCIPAL
+# ============================================================================
+
+voi_peak <- voi_curve %>%
+  dplyr::slice_max(
+    order_by = valor_informacao,
+    n = 1,
+    with_ties = FALSE
+  )
+
+
+print(voi_peak)
+```
+```{r}
+# ============================================================================
+# 5. PAINEL A
+# ============================================================================
+
+fig_voi_A <- ggplot(
+  voi_return_long,
+  aes(
+    x = custo_arrobas_ha,
+    y = expected_net_return,
+    colour = information
+  )
+) +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey70"
+  ) +
+
+  geom_line(
+    linewidth = 1.1
+  ) +
+
+  scale_colour_manual(
+    values = COR_INFO,
+    name = NULL
+  ) +
+
+  scale_x_continuous(
+    breaks = seq(
+      0,
+      80,
+      by = 20
+    ),
+    limits = c(
+      0,
+      80
+    ),
+    expand = expansion(
+      mult = c(
+        0.01,
+        0.02
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    expand = expansion(
+      mult = c(
+        0.02,
+        0.06
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = "Expected net return (@/ha)",
+    tag = "A"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+# ============================================================================
+# 6. PAINEL B
+# ============================================================================
+
+fig_voi_B <- ggplot(
+  voi_curve,
+  aes(
+    x = custo_arrobas_ha,
+    y = valor_informacao
+  )
+) +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey70"
+  ) +
+
+  geom_area(
+    fill = "#A9C3DA",
+    alpha = 0.50
+  ) +
+
+  geom_line(
+    colour = "black",
+    linewidth = 1.05
+  ) +
+
+  geom_segment(
+    data = voi_peak,
+    aes(
+      x = custo_arrobas_ha,
+      xend = custo_arrobas_ha,
+      y = 0,
+      yend = valor_informacao
+    ),
+    inherit.aes = FALSE,
+    colour = "#D98C00",
+    linewidth = 0.65,
+    linetype = 2
+  ) +
+
+  geom_point(
+    data = voi_peak,
+    aes(
+      x = custo_arrobas_ha,
+      y = valor_informacao
+    ),
+    inherit.aes = FALSE,
+    shape = 21,
+    fill = "white",
+    colour = "#3B6E9C",
+    stroke = 0.8,
+    size = 3
+  ) +
+
+  scale_x_continuous(
+    breaks = seq(
+      0,
+      80,
+      by = 20
+    ),
+    limits = c(
+      0,
+      80
+    ),
+    expand = expansion(
+      mult = c(
+        0.01,
+        0.02
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    limits = c(
+      0,
+      NA
+    ),
+    expand = expansion(
+      mult = c(
+        0,
+        0.06
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = "EVPI for severity (@/ha)",
+    tag = "B"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+# ============================================================================
+# 7. PAINEL C
+# ============================================================================
+
+voi_slope_sensitivity <- voi_slope_sensitivity %>%
+  dplyr::mutate(
+    slope_scenario = factor(
+      slope_scenario,
+      levels = ORDEM_SLOPE
+    )
+  )
+
+
+fig_voi_C <- ggplot(
+  voi_slope_sensitivity,
+  aes(
+    x = program_cost_arroba_ha,
+    y = value_of_information,
+    colour = slope_scenario,
+    linewidth = slope_scenario
+  )
+) +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey70"
+  ) +
+
+  geom_line() +
+
+  scale_colour_manual(
+    values = COR_SLOPE,
+    breaks = ORDEM_SLOPE,
+    name = NULL
+  ) +
+
+  scale_linewidth_manual(
+    values = c(
+      "Weaker damage" = 0.85,
+      "Point estimate" = 1.25,
+      "Stronger damage" = 0.85
+    ),
+    guide = "none"
+  ) +
+
+  scale_x_continuous(
+    breaks = seq(
+      0,
+      80,
+      by = 20
+    ),
+    limits = c(
+      0,
+      80
+    ),
+    expand = expansion(
+      mult = c(
+        0.01,
+        0.02
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    limits = c(
+      0,
+      NA
+    ),
+    expand = expansion(
+      mult = c(
+        0,
+        0.06
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = "EVPI for severity (@/ha)",
+    tag = "C"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+# ============================================================================
+# 8. PAINEL D
+# ============================================================================
+
+fig_voi_D <- ggplot(
+  slope_distribution,
+  aes(
+    x = slope
+  )
+) +
+
+  geom_density(
+    fill = "grey88",
+    colour = "black",
+    linewidth = 0.85,
+    adjust = 1.1
+  ) +
+
+  geom_vline(
+    data = slope_reference,
+    aes(
+      xintercept = slope,
+      colour = scenario
+    ),
+    linewidth = 1,
+    linetype = 2
+  ) +
+
+  geom_point(
+    data = slope_reference,
+    aes(
+      x = slope,
+      y = 0,
+      fill = scenario
+    ),
+    inherit.aes = FALSE,
+    shape = 21,
+    colour = "white",
+    stroke = 0.45,
+    size = 3.1
+  ) +
+
+  scale_colour_manual(
+    values = COR_SLOPE,
+    guide = "none"
+  ) +
+
+  scale_fill_manual(
+    values = COR_SLOPE,
+    guide = "none"
+  ) +
+
+  scale_x_continuous(
+    expand = expansion(
+      mult = c(
+        0.04,
+        0.04
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    expand = expansion(
+      mult = c(
+        0,
+        0.05
+      )
+    )
+  ) +
+
+  labs(
+    x = paste0(
+      "Yield-loss slope ",
+      "(@/ha per percentage point)"
+    ),
+    y = "Density",
+    tag = "D"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+# ============================================================================
+# 9. FIGURA FINAL
+# ============================================================================
+
+linha_superior <- fig_voi_A |
+  fig_voi_B
+
+
+linha_inferior <- fig_voi_C |
+  fig_voi_D
+
+
+fig_voi_final <- (
+  linha_superior /
+    linha_inferior
+) +
+  patchwork::plot_layout(
+    widths = c(
+      1.08,
+      0.92
+    ),
+    heights = c(
+      1,
+      1
+    )
+  )
+
+
+fig_voi_final
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(lme4)
+library(MASS)
+library(patchwork)
+
+
+set.seed(123)
+
+N_INFO <- 50000L
+N_SLOPE <- 50000L
+
+
+COR_INFO <- c(
+  "With untreated-severity information" = "#3B6E9C",
+  "Without untreated-severity information" = "#A86F3A"
+)
+
+
+COR_SLOPE <- c(
+  "Stronger damage" = "#7A4A21",
+  "Point estimate" = "#3B6E9C",
+  "Weaker damage" = "#86ADD0"
+)
+
+
+ORDEM_SLOPE <- c(
+  "Weaker damage",
+  "Point estimate",
+  "Stronger damage"
+)
+```
+
+```{r}
+if ("valor_informacao" %in% names(voi_curve)) {
+
+  voi_curve_plot <- voi_curve %>%
+    dplyr::rename(
+      value_of_information =
+        valor_informacao
+    )
+
+} else if (
+  "value_of_information" %in%
+    names(voi_curve)
+) {
+
+  voi_curve_plot <- voi_curve
+
+} else {
+
+  stop(
+    paste0(
+      "voi_curve must contain ",
+      "'valor_informacao' or ",
+      "'value_of_information'."
+    )
+  )
+}
+
+
+if ("custo_arrobas_ha" %in% names(voi_curve_plot)) {
+
+  voi_curve_plot <- voi_curve_plot %>%
+    dplyr::rename(
+      program_cost_arroba_ha =
+        custo_arrobas_ha
+    )
+}
+```
+
+```{r}
+voi_peak <- voi_curve_plot %>%
+  dplyr::filter(
+    is.finite(value_of_information),
+    is.finite(program_cost_arroba_ha)
+  ) %>%
+  dplyr::slice_max(
+    order_by = value_of_information,
+    n = 1,
+    with_ties = FALSE
+  )
+
+
+CUSTO_REF <- voi_peak$program_cost_arroba_ha[1]
+
+
+cat(
+  "\nReference cost for the inset:",
+  CUSTO_REF,
+  "@/ha\n"
+)
+
+
+cat(
+  "Maximum mean EVPI:",
+  voi_peak$value_of_information[1],
+  "@/ha\n"
+)
+```
+```{r}
+severity_prior <- e %>%
+  dplyr::distinct(
+    ensaio_id,
+    sev_test
+  ) %>%
+  dplyr::filter(
+    is.finite(sev_test)
+  )
+
+
+efficacy_prior <- e$eficacia[
+  is.finite(e$eficacia)
+]
+
+
+if (nrow(severity_prior) == 0L) {
+  stop(
+    "No valid untreated-severity values were found."
+  )
+}
+
+
+if (length(efficacy_prior) == 0L) {
+  stop(
+    "No valid efficacy values were found."
+  )
+}
+```
+
+```{r}
+set.seed(124)
+
+
+set.seed(124)
+
+fixed_effect_draws <- MASS::mvrnorm(
+  n = N_INFO,
+  mu = lme4::fixef(m),
+  Sigma = as.matrix(
+    stats::vcov(m)
+  ),
+  empirical = FALSE
+)
+
+random_effect_draws <- MASS::mvrnorm(
+  n = N_INFO,
+  mu = c(
+    random_intercept = 0,
+    random_slope = 0
+  ),
+  Sigma = as.matrix(
+    lme4::VarCorr(m)$ensaio_id
+  ),
+  empirical = FALSE
+)
+
+slope_info <-
+  fixed_effect_draws[, "sev_max"] +
+  random_effect_draws[, "random_slope"]
+
+```
+
+```{r}
+set.seed(125)
+
+
+severity_info <- sample(
+  severity_prior$sev_test,
+  size = N_INFO,
+  replace = TRUE
+)
+
+
+efficacy_info <- sample(
+  efficacy_prior,
+  size = N_INFO,
+  replace = TRUE
+)
+
+
+realized_gain <- -slope_info *
+  efficacy_info *
+  severity_info
+
+
+expected_damage_per_severity <- mean(
+  -slope_info * efficacy_info,
+  na.rm = TRUE
+)
+
+
+expected_gain_given_severity <-
+  expected_damage_per_severity *
+  severity_info
+
+
+expected_gain_without_information <- mean(
+  realized_gain,
+  na.rm = TRUE
+)
+
+
+treat_without_information <-
+  expected_gain_without_information >=
+  CUSTO_REF
+
+
+return_without_information <- if (
+  treat_without_information
+) {
+
+  realized_gain - CUSTO_REF
+
+} else {
+
+  rep(
+    0,
+    N_INFO
+  )
+}
+
+
+treat_with_information <-
+  expected_gain_given_severity >=
+  CUSTO_REF
+
+
+return_with_information <- ifelse(
+  treat_with_information,
+  realized_gain - CUSTO_REF,
+  0
+)
+
+
+information_value_distribution <- data.frame(
+  simulation_id = seq_len(N_INFO),
+
+  severity = severity_info,
+
+  efficacy = efficacy_info,
+
+  damage_slope = slope_info,
+
+  realized_gain = realized_gain,
+
+  return_with_information =
+    return_with_information,
+
+  return_without_information =
+    return_without_information,
+
+  realized_information_value =
+    return_with_information -
+    return_without_information
+)
+```
+
+```{r}
+information_value_summary <-
+  information_value_distribution %>%
+  dplyr::summarise(
+    n = dplyr::n(),
+
+    mean =
+      mean(
+        realized_information_value,
+        na.rm = TRUE
+      ),
+
+    median =
+      median(
+        realized_information_value,
+        na.rm = TRUE
+      ),
+
+    q10 =
+      quantile(
+        realized_information_value,
+        0.10,
+        na.rm = TRUE
+      ),
+
+    q90 =
+      quantile(
+        realized_information_value,
+        0.90,
+        na.rm = TRUE
+      ),
+
+    probability_positive =
+      mean(
+        realized_information_value > 0,
+        na.rm = TRUE
+      ),
+
+    probability_negative =
+      mean(
+        realized_information_value < 0,
+        na.rm = TRUE
+      ),
+
+    probability_zero =
+      mean(
+        realized_information_value == 0,
+        na.rm = TRUE
+      )
+  )
+
+
+print(
+  information_value_summary
+)
+```
+```{r}
+# ============================================================================
+# PREPARAR A DISTRIBUICAO PARA O INSET
+# ============================================================================
+
+ZERO_TOL <- 1e-10
+
+
+information_value_distribution <- information_value_distribution %>%
+  dplyr::mutate(
+    information_value_zero =
+      abs(realized_information_value) <= ZERO_TOL
+  )
+
+
+info_zero <- mean(
+  information_value_distribution$information_value_zero,
+  na.rm = TRUE
+)
+
+
+info_nonzero <- information_value_distribution %>%
+  dplyr::filter(
+    is.finite(realized_information_value),
+    !information_value_zero
+  )
+
+
+if (nrow(info_nonzero) < 10L) {
+  stop(
+    paste0(
+      "Too few non-zero information-value simulations ",
+      "to estimate a density."
+    )
+  )
+}
+
+
+info_quantiles <- stats::quantile(
+  info_nonzero$realized_information_value,
+  probs = c(
+    0.01,
+    0.99
+  ),
+  na.rm = TRUE,
+  names = FALSE
+)
+
+
+mean_nonzero <- mean(
+  info_nonzero$realized_information_value,
+  na.rm = TRUE
+)
+
+
+median_nonzero <- median(
+  info_nonzero$realized_information_value,
+  na.rm = TRUE
+)
+
+
+cat(
+  "\nProbability of zero realized information value:",
+  round(
+    100 * info_zero,
+    1
+  ),
+  "%\n"
+)
+
+
+cat(
+  "Mean among non-zero values:",
+  round(
+    mean_nonzero,
+    2
+  ),
+  "@/ha\n"
+)
+
+
+cat(
+  "Median among non-zero values:",
+  round(
+    median_nonzero,
+    2
+  ),
+  "@/ha\n"
+)
+
+
+cat(
+  "Displayed range:",
+  round(
+    info_quantiles[1],
+    2
+  ),
+  "to",
+  round(
+    info_quantiles[2],
+    2
+  ),
+  "@/ha\n"
+)
+```
+```{r}
+# ============================================================================
+# INSET: DISTRIBUICAO DOS VALORES NAO ZERO
+# ============================================================================
+
+fig_A_inset <- ggplot(
+  info_nonzero,
+  aes(
+    x = realized_information_value
+  )
+) +
+
+  geom_density(
+    fill = "#B8CEE1",
+    colour = "#3B6E9C",
+    linewidth = 0.75,
+    alpha = 0.72,
+    adjust = 1.8,
+    trim = TRUE
+  ) +
+
+  geom_vline(
+    xintercept = 0,
+    colour = "grey45",
+    linewidth = 0.35,
+    linetype = 2
+  ) +
+
+  geom_vline(
+    xintercept = median_nonzero,
+    colour = "#A86F3A",
+    linewidth = 0.8
+  ) +
+
+  coord_cartesian(
+    xlim = info_quantiles
+  ) +
+
+  annotate(
+    geom = "text",
+    x = Inf,
+    y = Inf,
+    label = paste0(
+      "P(value = 0) = ",
+      round(
+        100 * info_zero,
+        1
+      ),
+      "%"
+    ),
+    hjust = 1.05,
+    vjust = 1.3,
+    size = 2.7,
+    family = FONTE_FIG,
+    colour = "grey20"
+  ) +
+
+  labs(
+    x = "Realized information value (@/ha)",
+    y = "Density"
+  ) +
+
+  theme_paper(
+    base_size = 8
+  ) +
+
+  theme(
+    legend.position = "none",
+
+    axis.title = element_text(
+      size = 7.5
+    ),
+
+    axis.text = element_text(
+      size = 7
+    ),
+
+    axis.ticks = element_line(
+      linewidth = 0.25
+    ),
+
+    plot.background = element_rect(
+      fill = "white",
+      colour = "grey65",
+      linewidth = 0.35
+    ),
+
+    panel.background = element_rect(
+      fill = "white",
+      colour = NA
+    ),
+
+    plot.margin = margin(
+      5,
+      5,
+      4,
+      5
+    )
+  )
+```
+
+```{r}
+voi_return_wide <- voi_return_long %>%
+  dplyr::select(
+    custo_arrobas_ha,
+    information,
+    expected_net_return
+  ) %>%
+  tidyr::pivot_wider(
+    names_from = information,
+    values_from = expected_net_return
+  )
+
+
+names(voi_return_wide)[
+  names(voi_return_wide) ==
+    "With untreated-severity information"
+] <- "with_information"
+
+
+names(voi_return_wide)[
+  names(voi_return_wide) ==
+    "Without untreated-severity information"
+] <- "without_information"
+
+
+voi_return_wide <- voi_return_wide %>%
+  dplyr::mutate(
+    information_value =
+      with_information -
+      without_information
+  )
+```
+
+
+```{r}
+fig_A_main <- ggplot() +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey70" ) +
+
+  geom_ribbon(
+    data = voi_return_wide,
+    aes(
+      x = custo_arrobas_ha,
+      ymin = without_information,
+      ymax = with_information
+    ),
+    fill = "#A9C3DA",
+    alpha = 0.45
+  ) +
+
+  geom_line(
+    data = voi_return_wide,
+    aes(
+      x = custo_arrobas_ha,
+      y = with_information
+    ),
+    colour = "black",
+    linewidth = 1.15,
+      linetype = 1
+  ) +
+
+  geom_line(
+    data = voi_return_wide,
+    aes(
+      x = custo_arrobas_ha,
+      y = without_information
+    ),
+    colour = "black",
+    linewidth = 1.15,
+      linetype = 2
+  ) +
+
+  geom_vline(
+    xintercept = CUSTO_REF,
+    linewidth = 0.45,
+    linetype = 3,
+    colour = "grey45"
+  ) +
+
+  scale_x_continuous(
+    breaks = seq(
+      0,
+      80,
+      by = 20
+    ),
+    limits = c(
+      0,
+      80
+    ),
+    expand = expansion(
+      mult = c(
+        0.01,
+        0.02
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    expand = expansion(
+      mult = c(
+        0.02,
+        0.06
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = "Expected net return (@/ha)",
+    tag = "A"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+
+fig_A_main
+```
+
+```{r}
+fig_A_return <- fig_A_main +
+  patchwork::inset_element(
+    fig_A_inset,
+    left = 0.50,
+    bottom = 0.53,
+    right = 0.97,
+    top = 0.96,
+    align_to = "panel",
+    on_top = TRUE
+  )
+```
+
+```{r}
+beta_slope <- unname(
+  lme4::fixef(m)[["sev_max"]]
+)
+
+
+se_slope <- sqrt(
+  stats::vcov(m)[
+    "sev_max",
+    "sev_max"
+  ]
+)
+
+
+slope_lower <-
+  beta_slope -
+  1.96 * se_slope
+
+
+slope_upper <-
+  beta_slope +
+  1.96 * se_slope
+
+
+slope_reference <- data.frame(
+  scenario = factor(
+    c(
+      "Stronger damage",
+      "Point estimate",
+      "Weaker damage"
+    ),
+    levels = c(
+      "Stronger damage",
+      "Point estimate",
+      "Weaker damage"
+    )
+  ),
+
+  slope = c(
+    slope_lower,
+    beta_slope,
+    slope_upper
+  )
+)
+
+
+print(
+  slope_reference
+)
+```
+```{r}
+set.seed(126)
+
+
+fixed_slope_draws <- MASS::mvrnorm(
+  n = N_SLOPE,
+  mu = lme4::fixef(m),
+  Sigma = as.matrix(
+    stats::vcov(m)
+  ),
+  empirical = FALSE
+)
+
+
+slope_distribution <- data.frame(
+  slope =
+    fixed_slope_draws[, "sev_max"]
+)
+```
+
+```{r}
+voi_slope_sensitivity <-
+  voi_slope_sensitivity %>%
+  dplyr::mutate(
+    slope_scenario = factor(
+      slope_scenario,
+      levels = c(
+        "Weaker damage",
+        "Point estimate",
+        "Stronger damage"
+      )
+    )
+  )
+
+
+fig_B_evpi <- ggplot(
+  voi_slope_sensitivity,
+  aes(
+    x = program_cost_arroba_ha,
+    y = value_of_information,
+    colour = slope_scenario,
+    linewidth = slope_scenario
+  )
+) +
+
+  geom_hline(
+    yintercept = 0,
+    linewidth = 0.3,
+    colour = "grey70"
+  ) +
+
+  geom_line() +
+
+  scale_colour_manual(
+    values = COR_SLOPE,
+    breaks = c(
+      "Weaker damage",
+      "Point estimate",
+      "Stronger damage"
+    ),
+    name = NULL
+  ) +
+
+  scale_linewidth_manual(
+    values = c(
+      "Weaker damage" = 0.85,
+      "Point estimate" = 1.25,
+      "Stronger damage" = 0.85
+    ),
+    guide = "none"
+  ) +
+
+  scale_x_continuous(
+    breaks = seq(
+      0,
+      80,
+      by = 20
+    ),
+    limits = c(
+      0,
+      80
+    ),
+    expand = expansion(
+      mult = c(
+        0.01,
+        0.02
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    limits = c(
+      0,
+      NA
+    ),
+    expand = expansion(
+      mult = c(
+        0,
+        0.06
+      )
+    )
+  ) +
+
+  labs(
+    x = "Program cost (@/ha)",
+    y = "EVPI for severity (@/ha)",
+    tag = "B"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+fig_C_slope <- ggplot(
+  slope_distribution,
+  aes(
+    x = slope
+  )
+) +
+
+  geom_density(
+    fill = "grey100",
+    colour = "black",
+    linewidth = 0.85,
+    adjust = 1.1
+  ) +
+
+  geom_vline(
+    data = slope_reference,
+    aes(
+      xintercept = slope,
+      colour = scenario
+    ),
+    linewidth = 1,
+    linetype = 2
+  ) +
+
+  geom_point(
+    data = slope_reference,
+    aes(
+      x = slope,
+      y = 0,
+      fill = scenario
+    ),
+    inherit.aes = FALSE,
+    shape = 21,
+    colour = "white",
+    stroke = 0.45,
+    size = 3.1
+  ) +
+
+  scale_colour_manual(
+    values = COR_SLOPE,
+    guide = "none"
+  ) +
+
+  scale_fill_manual(
+    values = COR_SLOPE,
+    guide = "none"
+  ) +
+
+  scale_x_continuous(
+    expand = expansion(
+      mult = c(
+        0.04,
+        0.04
+      )
+    )
+  ) +
+
+  scale_y_continuous(
+    expand = expansion(
+      mult = c(
+        0,
+        0.05
+      )
+    )
+  ) +
+
+  labs(
+    x = paste0(
+      "Yield-loss slope ",
+      "(@/ha per percentage point)"
+    ),
+    y = "Density",
+    tag = "C"
+  ) +
+
+  theme_paper() +
+
+  theme(
+    legend.position = "none",
+
+    plot.tag = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+
+```{r}
+fig_voi_final <-
+  fig_A_return |
+  (
+    fig_B_evpi /
+    fig_C_slope
+  ) +
+  patchwork::plot_layout(
+    widths = c(
+      1.8,
+      1
+    )
+  )
+
+fig_voi_final
+
+ggsave("fig/VOI.png", dpi = 600, width = 10, height = 6)
+```
+

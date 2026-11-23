@@ -934,6 +934,7 @@ salva(
 ```
 
 ## Yield loss simulation
+
 ```{r}
 #sev  = data.frame(sev = seq(0,60, by = 5))
 sev  = seq(0, 60,length.out = 200)
@@ -973,7 +974,6 @@ yl_plot = ylmer_simu_min %>%
 yl_plot
 ```
 
-
 ```{r}
 
 yl_plot + (pA_risk/pB_risk)
@@ -981,7 +981,6 @@ yl_plot + (pA_risk/pB_risk)
 
 ggsave("fig/losses_simu.png", bg = "white", dpi = 600, width = 12, height = 6)
 ```
-
 
 # Fungicide-program break-even analysis
 
@@ -1155,6 +1154,7 @@ salva(
 ```
 
 SIMULADO (Diferenca de reducao)
+
 ```{r}
 library(dplyr)
 library(ggplot2)
@@ -1501,6 +1501,7 @@ pA_reduction_simulated <- ggplot() +
 
 pA_reduction_simulated
 ```
+
 SEVERIDADE
 
 ```{r}
@@ -1946,8 +1947,6 @@ salva(
 
 fig_break_even
 ```
-
-
 
 # Fraction of yield gain explained by severity reduction
 
