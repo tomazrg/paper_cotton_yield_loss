@@ -10,7 +10,7 @@ execute:
   message: false
 ---
 
-# Purpose
+# Introduction
 
 This document extends the existing target spot damage and fungicide break-even workflow with two decision analyses: the expected value of information about untreated severity and a global sensitivity analysis of net return. Yield gain and program cost remain in arrobas per hectare (\@/ha), where one arroba equals 15 kg.
 
