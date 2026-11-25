@@ -867,7 +867,7 @@ fig_A_inset <- ggplot(
   ) +
   geom_vline(
     xintercept = median_nonzero,
-    colour = COR_NEUTRA,
+    colour = "black",
     linewidth = 0.8
   ) +
   coord_cartesian(xlim = info_quantiles) +
