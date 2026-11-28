@@ -12,8 +12,6 @@ execute:
 
 # Theme and figure functions
 
-## Theme and export helper
-
 The common theme uses Arial when available, Liberation Sans as the Linux-compatible fallback, and a generic sans-serif family otherwise. Figures are exported as 300-dpi PNG files.
 
 ```{r figure-theme}
@@ -68,351 +66,6 @@ salva <- function(
 )
 ```
 
-## Colors and English labels
-
-These constants standardize colors, exposure labels, and regional names across all article figures.
-
-```{r figure-labels}
-COR_CHUVA <- "#3B6E9C"
-COR_SECO <- c("#F1E4C8", "#D8B07A", "#A86F3A", "#5E3A1E")
-COR_NEG <- "#3B6E9C"
-COR_POS <- "#B5452F"
-COR_BANDA <- c(simult = "grey85", pontual = "grey65")
-JANELA <- function(...) annotate(
-  "rect",
-  xmin = 110,
-  xmax = 160,
-  ymin = -Inf,
-  ymax = Inf,
-  fill = "grey50",
-  alpha = .08,
-  ...
-)
-LAB_DAS <- "Days after sowing"
-ROT_SOFR <- c(
-  wet = "Rain day",
-  dry_run = "Ongoing dry spell (d)",
-  trans7 = "Rain/dry transitions (7 d)",
-  isol7 = "Isolated rains (7 d)",
-  rain7 = "7-d rainfall (mm)",
-  h_rh90 = "Hours RH ≥ 90%",
-  h_fav = "Favourable hours (20–28 °C)",
-  night_wet = "Wet night (≥ 6 h RH ≥ 90%)",
-  tmean = "Mean temperature (°C)"
-)
-LAB_EXP <- c(veranico = "Ongoing dry spell (d)", chuva = "Daily rainfall (mm)")
-REG_EN <- c(
-  "Oeste da BA" = "Western BA",
-  "MT médio-norte" = "Central-north MT",
-  "MT oeste/Parecis" = "Western MT (Parecis)",
-  "MT sudeste" = "Southeastern MT",
-  "Chapadão (MS/GO)" = "Chapadão (MS/GO)",
-  "Sudoeste de GO" = "Southwestern GO",
-  "Leste de GO/DF" = "Eastern GO/DF"
-)
-
-data_en <- function(ddmm) {
-  d <- as.integer(substr(ddmm, 1, 2))
-  m <- as.integer(substr(ddmm, 4, 5))
-  paste(d, month.abb[m])
-}
-```
-
-## Dry-spell descriptive figures
-
-The first function summarizes five-day dry-spell blocks ranked by final severity. The second provides the daily trial-level view from 0 to 160 days after sowing.
-
-```{r dry-spell-figures}
-fig_veranico_blocos <- function(S, D0 = 60L, W = 5L) {
-  g <- S$g
-  ord <- order(g$sev_final)
-  n <- nrow(g)
-  niv <- c(
-    sprintf("Rain (≥ %s mm)", S$lim_chuva),
-    "Dry 1–4 d",
-    "Dry 5–9 d",
-    "Dry 10–14 d",
-    "Dry ≥ 15 d"
-  )
-  M <- S$dry_run[ord, ]
-  colnames(M) <- S$das
-  db <- tibble::as_tibble(M, .name_repair = "minimal") |>
-    mutate(pos = seq_len(n)) |>
-    tidyr::pivot_longer(-pos, names_to = "das", values_to = "v") |>
-    mutate(das = as.integer(das)) |>
-    filter(das >= D0) |>
-    mutate(
-      cl = as.integer(cut(v, c(-Inf, 0, 4, 9, 14, Inf))),
-      bloco = pmin(D0 + ((das - D0) %/% W) * W, 160L - W)
-    ) |>
-    group_by(pos, bloco) |>
-    summarise(cl = {
-      t <- tabulate(cl, 5)
-      max(which(t == max(t)))
-    }, .groups = "drop") |>
-    mutate(classe = factor(niv[cl], levels = niv))
-  tr <- ntile(g$sev_final, 3)[ord]
-  ter <- c(sum(tr == 1), sum(tr <= 2)) + .5
-
-  q1 <- ggplot(db, aes(bloco + W / 2, pos, fill = classe)) +
-    geom_tile(width = W, height = 1) +
-    geom_hline(yintercept = ter, colour = "white", linewidth = 1) +
-    annotate(
-      "rect",
-      xmin = 110,
-      xmax = 160,
-      ymin = .5,
-      ymax = n + .5,
-      fill = NA,
-      colour = "grey10",
-      linewidth = .5
-    ) +
-    scale_fill_manual(values = c(COR_CHUVA, COR_SECO), name = NULL, drop = FALSE) +
-    scale_x_continuous(breaks = seq(D0, 160, 10), expand = c(0, 0)) +
-    scale_y_continuous(expand = c(0, 0)) +
-    labs(
-      x = paste(LAB_DAS, "(5-day blocks)"),
-      y = sprintf("Epidemics (n = %d), ranked by final severity", n)
-    ) +
-    theme_paper() +
-    theme(
-      axis.text.y = element_blank(),
-      axis.ticks.y = element_blank(),
-      axis.line.y = element_blank(),
-      legend.position = "top"
-    ) +
-    guides(fill = guide_legend(nrow = 1))
-
-  q2 <- ggplot(
-    tibble(pos = seq_len(n), sev = g$sev_final[ord], t = c("Low", "Medium", "High")[tr]),
-    aes(sev, pos, fill = t)
-  ) +
-    geom_col(orientation = "y", width = .8, show.legend = FALSE) +
-    geom_hline(yintercept = ter, colour = "grey60", linewidth = .3) +
-    annotate(
-      "text",
-      x = 72,
-      y = c(mean(c(.5, ter[1])), mean(ter), mean(c(ter[2], n + .5))),
-      label = c("Low", "Medium", "High"),
-      angle = -90,
-      size = 2.9,
-      colour = "grey25",
-      family = FONTE_FIG
-    ) +
-    scale_fill_manual(values = c(Low = "grey75", Medium = "grey55", High = "grey30")) +
-    scale_x_continuous(breaks = c(0, 30, 60)) +
-    scale_y_continuous(expand = c(0, 0)) +
-    coord_cartesian(xlim = c(0, 75), clip = "off") +
-    labs(x = "Final severity (%)", y = NULL) +
-    theme_paper() +
-    theme(
-      axis.text.y = element_blank(),
-      axis.ticks.y = element_blank(),
-      axis.line.y = element_blank()
-    )
-
-  patchwork::wrap_plots(q1, q2, widths = c(5, 1))
-}
-
-fig_veranico_diario <- function(S) {
-  g <- S$g
-  ord <- order(g$sev_final)
-  lab <- sprintf("%s %s · %s", g$safra, g$municipio, substr(g$empresa, 1, 18))[ord]
-  M <- S$dry_run[ord, ]
-  colnames(M) <- S$das
-  niv <- c(
-    sprintf("Rain (≥ %s mm)", S$lim_chuva),
-    "Dry 1–4 d",
-    "Dry 5–9 d",
-    "Dry 10–14 d",
-    "Dry ≥ 15 d"
-  )
-  d <- tibble::as_tibble(M, .name_repair = "minimal") |>
-    mutate(ep = factor(lab, levels = lab)) |>
-    tidyr::pivot_longer(-ep, names_to = "das", values_to = "v") |>
-    mutate(
-      das = as.integer(das),
-      classe = factor(niv[as.integer(cut(v, c(-Inf, 0, 4, 9, 14, Inf)))], levels = niv)
-    )
-
-  p1 <- ggplot(d, aes(das, ep, fill = classe)) +
-    geom_raster() +
-    annotate(
-      "rect",
-      xmin = 109.5,
-      xmax = 160.5,
-      ymin = .5,
-      ymax = length(lab) + .5,
-      fill = NA,
-      colour = "grey10",
-      linewidth = .4
-    ) +
-    scale_fill_manual(values = c(COR_CHUVA, COR_SECO), name = NULL, drop = FALSE) +
-    scale_x_continuous(breaks = seq(0, 160, 20), expand = c(0, 0)) +
-    labs(x = LAB_DAS, y = NULL) +
-    theme_paper(8) +
-    theme(
-      axis.text.y = element_text(size = 4.5),
-      axis.line.y = element_blank(),
-      axis.ticks.y = element_blank(),
-      legend.position = "top"
-    ) +
-    guides(fill = guide_legend(nrow = 1))
-
-  p2 <- ggplot(
-    tibble(ep = factor(lab, levels = lab), sev = g$sev_final[ord]),
-    aes(sev, ep)
-  ) +
-    geom_col(fill = "grey40", width = .8) +
-    labs(x = "Final severity (%)", y = NULL) +
-    theme_paper(8) +
-    theme(
-      axis.text.y = element_blank(),
-      axis.ticks.y = element_blank(),
-      axis.line.y = element_blank()
-    )
-
-  patchwork::wrap_plots(p1, p2, widths = c(5, 1))
-}
-```
-
-## Functional regression figure
-
-This function plots the time-varying functional effect with pointwise and simultaneous uncertainty bands.
-
-```{r functional-regression-figure}
-fig_sofr <- function(cc) {
-  cc <- mutate(cc, rot = factor(ROT_SOFR[var], levels = ROT_SOFR))
-  ggplot(cc, aes(das, gamma)) +
-    JANELA() +
-    geom_ribbon(aes(ymin = lo_sim, ymax = hi_sim), fill = COR_BANDA["simult"]) +
-    geom_ribbon(aes(ymin = lo, ymax = hi), fill = COR_BANDA["pontual"]) +
-    geom_hline(yintercept = 0, linetype = 2, linewidth = .3) +
-    geom_line(linewidth = .6) +
-    facet_wrap(~rot, scales = "free_y", ncol = 3) +
-    scale_x_continuous(breaks = seq(0, 160, 40)) +
-    labs(x = LAB_DAS, y = expression(gamma(t) ~ "(effect on logit final severity)")) +
-    theme_paper()
-}
-
-alt_sofr <- function(cc) 2.1 * ceiling(length(unique(cc$var)) / 3) + .5
-```
-
-## Distributed-lag exposure figures
-
-The surface function displays daily exposure effects relative to zero exposure.
-
-```{r distributed-lag-surface}
-fig_superficie <- function(sup, exposicao, col_efeito = "efeito") {
-  sup$z <- sup[[col_efeito]]
-  lim <- max(abs(sup$z), na.rm = TRUE)
-  p <- ggplot(sup, aes(das, x, fill = z)) +
-    geom_raster(interpolate = TRUE) +
-    geom_contour(aes(z = z), colour = "grey25", linewidth = .15, bins = 8) +
-    scale_fill_gradient2(
-      low = COR_NEG,
-      mid = "white",
-      high = COR_POS,
-      limits = c(-lim, lim),
-      name = "Effect\n(logit/day)"
-    ) +
-    scale_x_continuous(breaks = seq(0, 160, 20), expand = c(0, 0)) +
-    labs(x = LAB_DAS, y = LAB_EXP[exposicao]) +
-    theme_paper()
-  if (exposicao == "chuva") p + scale_y_continuous(
-    trans = "log1p",
-    breaks = c(0, 2, 5, 10, 20, 40, 60),
-    expand = c(0, 0)
-  ) else p + scale_y_continuous(expand = c(0, 0))
-}
-```
-
-The cut function shows effects at fixed exposure values with 95% confidence intervals.
-
-```{r distributed-lag-cuts}
-fig_cortes <- function(
-  cc,
-  exposicao,
-  col = c(valor = "valor", efeito = "efeito", lo = "lo", hi = "hi")
-) {
-  cc <- tibble(
-    valor = round(cc[[col["valor"]]], 1),
-    das = cc$das,
-    efeito = cc[[col["efeito"]]],
-    lo = cc[[col["lo"]]],
-    hi = cc[[col["hi"]]]
-  )
-  un <- if (exposicao == "chuva") "mm" else "d"
-  cc$painel <- factor(paste(cc$valor, un), levels = paste(sort(unique(cc$valor)), un))
-  ggplot(cc, aes(das, efeito)) +
-    JANELA() +
-    geom_ribbon(aes(ymin = lo, ymax = hi), fill = "grey80") +
-    geom_hline(yintercept = 0, linetype = 2, linewidth = .3) +
-    geom_line(linewidth = .6) +
-    facet_wrap(~painel, nrow = 1, scales = "free_y") +
-    scale_x_continuous(breaks = seq(0, 160, 40)) +
-    labs(x = LAB_DAS, y = "Effect vs no exposure (logit/day)") +
-    theme_paper()
-}
-```
-
-The cumulative function summarizes constant exposure effects over 110–160 days after sowing.
-
-```{r distributed-lag-cumulative}
-fig_acumulado <- function(ac, exposicao) {
-  p <- ggplot(ac, aes(x, efeito)) +
-    geom_hline(yintercept = 0, linetype = 2, linewidth = .3) +
-    geom_line(linewidth = .6) +
-    geom_point(size = 1.4) +
-    labs(x = LAB_EXP[exposicao], y = "Cumulative effect, 110–160 DAS (logit)") +
-    theme_paper()
-  if (exposicao == "chuva") p + scale_x_log10() else p + scale_x_continuous(
-    breaks = seq(0, 20, 4)
-  )
-}
-```
-
-## Climatic-risk figure
-
-This heatmap reports the percentage of years with an intermittent end-of-cycle pattern by region and sowing date.
-
-```{r climatic-risk-figure}
-fig_risco <- function(P) {
-  ordem <- format(as.Date("2001-11-01") + 10 * 0:11, "%d/%m")
-  P <- P |>
-    mutate(
-      sem = factor(data_en(sem_lab), levels = data_en(ordem)),
-      reg = factor(REG_EN[as.character(regiao)], levels = rev(REG_EN))
-    )
-  ggplot(P, aes(sem, reg, fill = prob_intermitente)) +
-    geom_tile(colour = "white", linewidth = .6) +
-    geom_text(
-      aes(
-        label = sprintf("%.0f", 100 * prob_intermitente),
-        colour = prob_intermitente > .6
-      ),
-      size = 2.6,
-      family = FONTE_FIG,
-      show.legend = FALSE
-    ) +
-    scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15")) +
-    scale_fill_gradient(
-      low = "#F7F3EA",
-      high = COR_POS,
-      limits = c(0, 1),
-      labels = scales::percent,
-      name = "% of years"
-    ) +
-    labs(x = "Sowing date", y = NULL) +
-    theme_paper() +
-    theme(
-      axis.line = element_blank(),
-      axis.ticks = element_blank(),
-      axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
-    )
-}
-```
-
 # Main damage analysis
 
 The primary analysis uses maximum severity averaged across blocks for each trial-by-treatment combination. It fits `prod ~ sev_max + (1 + sev_max | ensaio_id)` by REML. Trial inclusion requires at least a 5-percentage-point severity range across treatment means. Parcel-level models, with and without a block effect, provide sensitivity checks.
@@ -460,6 +113,51 @@ ctl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5))
 ```
 
 ```{r}
+d |> 
+  #group_by(ensaio_id) |> 
+  summarise(
+    sev_mean = mean(sev_max, na.rm = TRUE),
+    sev_median = median(sev_max, na.rm = TRUE),
+    sev_maxx = max(sev_max, na.rm = TRUE),
+    sev_min = min(sev_max, na.rm = TRUE),
+    sd_sevmax = sd(sev_max, na.rm = TRUE),
+    prod_mean = mean(prod, na.rm = TRUE),
+    prod_min = min(prod, na.rm = TRUE),
+    prod_max = max(prod, na.rm = TRUE),
+    sd_prod = sd(prod, na.rm = TRUE)
+  )
+```
+```{r}
+d |> 
+  group_by(uf) |> 
+  summarise(
+    sev_mean = mean(sev_max, na.rm = TRUE),
+    sev_median = median(sev_max, na.rm = TRUE),
+    sev_maxx = max(sev_max, na.rm = TRUE),
+    sev_min = min(sev_max, na.rm = TRUE),
+    sd_sevmax = sd(sev_max, na.rm = TRUE),
+    prod_mean = mean(prod, na.rm = TRUE),
+    prod_min = min(prod, na.rm = TRUE),
+    prod_max = max(prod, na.rm = TRUE),
+    sd_prod = sd(prod, na.rm = TRUE)
+  )
+```
+```{r}
+d |> 
+  group_by(uf) |> 
+  summarise(
+    sev_mean = mean(sev_max, na.rm = TRUE),
+    sev_median = median(sev_max, na.rm = TRUE),
+    sev_maxx = max(sev_max, na.rm = TRUE),
+    sev_min = min(sev_max, na.rm = TRUE),
+    sd_sevmax = sd(sev_max, na.rm = TRUE),
+    prod_mean = mean(prod, na.rm = TRUE),
+    prod_min = min(prod, na.rm = TRUE),
+    prod_max = max(prod, na.rm = TRUE),
+    sd_prod = sd(prod, na.rm = TRUE)
+  )
+```
+```{r}
 sev_prop <- d$sev_max / 100
 
 m <- mean(sev_prop, na.rm = TRUE)
@@ -485,15 +183,16 @@ sev_max_plot <- d |>
     bins = 12
   ) +
   stat_function(
-    fun = dbeta_pct,
-    args = list(
-      shape1 = shape1,
-      shape2 = shape2
-    ),
-    color = "black",
-    linewidth = 2,
-    linetype = "solid"
-  ) +
+  fun = dbeta_pct,
+  args = list(
+    shape1 = shape1,
+    shape2 = shape2
+  ),
+  xlim = c(0, 60),
+  color = "black",
+  linewidth = 2,
+  linetype = "solid"
+) +
   theme_paper() +
   theme(
     plot.tag = element_text(
@@ -504,12 +203,12 @@ sev_max_plot <- d |>
   labs(
     x = "Maximum target spot severity (%)",
     y = "Density",
-    tag = "C"
+    tag = "A"
   )
 
 
-mean_prod = mean(d$prod)
-sd_prod = sd(d$prod)
+mean_prod <- mean(d$prod, na.rm = TRUE)
+sd_prod   <- sd(d$prod, na.rm = TRUE)
 
 prod_plot = d |> 
   ggplot(aes(prod))+
@@ -521,8 +220,9 @@ prod_plot = d |>
   theme_paper()+
   theme(plot.tag = element_text(face = "bold", size = 14))+
   labs(x = "Seed cotton yield (@/ha)",
-       y = "Frequency",
-       tag = "D")
+       y = "Density",
+       tag = "B")
+
 ```
 
 ## Mixed models and coefficient summaries
@@ -677,7 +377,7 @@ pA <- base(ggplot() +
     size = 3,
     family = FONTE_FIG
   ) +
-  labs(x = "", y = "Seed cotton yield (@/ha)", tag = "A"))+
+  labs(x = "", y = "Seed cotton yield (@/ha)", tag = "C"))+
   theme(axis.text.x = element_blank(),
         plot.tag = element_text(face = "bold", size = 14))
 
@@ -711,27 +411,25 @@ pB <- base(ggplot() +
   labs(
     x = "Maximum target spot severity (%)",
     y = "Relative yield (% of disease-free yield)",
-    tag = "B"))+
-  theme(plot.tag = element_text(face = "bold", size = 14))
+    tag = "D"))+
+  theme(plot.tag = element_text(face = "bold", size = 14))+
+  ylim(50,100)
 
 salva(
-  (pA + pB) + plot_layout(guides = "collect") & theme(legend.position = "bottom"),
+  (pA + pB) + 
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom"),
   file.path(B, "outputs", "fig_dano_sevmax_medias.png"),
   w = 7.5,
   h = 3.8
 )
-cat(
-  nrow(a),
-  "médias,",
-  nlevels(a$ensaio_id),
-  "ensaios; inclinações por ensaio negativas em",
-  sum(et$inclinacao < 0),
-  "\n"
-)
+
 ```
 
 ```{r}
-(pA/pB) | (sev_max_plot/prod_plot)
+#(pA/pB) | (sev_max_plot/prod_plot)
+
+(sev_max_plot/prod_plot) | (pA/pB)
 
 ggsave("fig/obs_hist.png", dpi = 600, width = 12, height = 8)
 ```
@@ -901,7 +599,7 @@ pA_risk <- ggplot(cur, aes(sev_max)) +
   labs(
     x = "Maximum target spot severity (%)",
     y = "Predicted yield loss in a new field (%)",
-    tag = "B"
+    tag = "A"
   ) +
   theme_paper() +
   theme(plot.tag = element_text(face = "bold", size = 14))
@@ -915,7 +613,7 @@ pB_risk <- ggplot(lg, aes(sev_max, p, colour = perda)) +
   labs(
     x = "Maximum target spot severity (%)",
     y = "Probability of exceeding the loss",
-    tag = "C"
+    tag = "B"
   ) +
    guides(
     colour = guide_legend(
@@ -953,30 +651,29 @@ yl_plot = ylmer_simu_min %>%
   #scale_x_continuous(breaks = seq(1.74, 2.75, by = 0.15)) +
   scale_x_continuous(breaks = seq(0, 60, by = 5)) +
   scale_y_continuous(breaks = seq(200, 500, by = 50)) +
- scale_fill_stepsn(
-   colours = c("#3B6E9C","#F1E4C8", "#D8B07A", "#A86F3A", "#5E3A1E","#B5452F"),
+  scale_fill_stepsn(
+  colours = c("#3B6E9C","#F1E4C8", "#D8B07A", "#A86F3A", "#5E3A1E","#B5452F"),
   breaks = seq(0, 200, by = 20),
   limits = c(0, 200),
   guide = guide_colorbar(
     barwidth = 0.3,
-    barheight = 12
-  )
-)+
+    barheight = 12))+
   theme_paper() +
   labs(
     y = "Attainable yield (@/ha)",
     x = "Maximum target spot severity (%)",
     fill = "L (@/ha)",
-    tag = "A"
-  )+
-   theme(plot.tag = element_text(face = "bold", size = 14))
+    tag = "C")+
+  theme(plot.tag = element_text(face = "bold", size = 14))
 
 yl_plot
 ```
 
 ```{r}
 
-yl_plot + (pA_risk/pB_risk)
+#yl_plot + (pA_risk/pB_risk)
+
+(pA_risk/pB_risk) | yl_plot
 
 
 ggsave("fig/losses_simu.png", bg = "white", dpi = 600, width = 12, height = 6)
