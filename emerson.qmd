@@ -436,6 +436,32 @@ salva(
 )
 
 ```
+
+Observed
+```{r}
+et |> 
+  summarise(
+    min = min(dano_relativo_pct_por_pp),
+    mean = mean(dano_relativo_pct_por_pp),
+    median = median(dano_relativo_pct_por_pp),
+    max = max(dano_relativo_pct_por_pp),
+    sd = sd(dano_relativo_pct_por_pp)
+  )
+```
+
+Observed
+```{r}
+et |> 
+  group_by(safra) |> 
+  summarise(
+    min = min(dano_relativo_pct_por_pp),
+    mean = mean(dano_relativo_pct_por_pp),
+    median = median(dano_relativo_pct_por_pp),
+    max = max(dano_relativo_pct_por_pp),
+    sd = sd(dano_relativo_pct_por_pp)
+  )
+```
+Observed
 ```{r}
 a |> 
   filter(rel <= 100) |> 
@@ -447,8 +473,30 @@ a |>
     sd = sd(rel)
   )
 ```
+Observed (point)
 ```{r}
-gr
+a |> 
+  filter(rel <= 100) |> 
+  group_by(safra) |> 
+  summarise(
+    min = min(rel),
+    mean = mean(rel),
+    median = median(rel),
+    max = max(rel),
+    sd = sd(rel)
+  )
+```
+Fitted (black line)
+```{r}
+gr |> 
+  filter(fit <= 100) |> 
+  summarise(
+    min = min(fit),
+    mean = mean(fit),
+    median = median(fit),
+    max = max(fit),
+    sd = sd(fit)
+  )
 ```
 
 ```{r}
