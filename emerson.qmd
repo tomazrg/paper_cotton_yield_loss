@@ -437,7 +437,7 @@ salva(
 
 ```
 
-Observed
+Observed slope (overall)
 ```{r}
 et |> 
   summarise(
@@ -449,7 +449,7 @@ et |>
   )
 ```
 
-Observed
+Observed slope (season)
 ```{r}
 et |> 
   group_by(safra) |> 
@@ -461,7 +461,7 @@ et |>
     sd = sd(dano_relativo_pct_por_pp)
   )
 ```
-Observed
+Observed relative yield (overall)
 ```{r}
 a |> 
   filter(rel <= 100) |> 
@@ -473,7 +473,7 @@ a |>
     sd = sd(rel)
   )
 ```
-Observed (point)
+Observed relative yield (season)
 ```{r}
 a |> 
   filter(rel <= 100) |> 
@@ -483,8 +483,7 @@ a |>
     mean = mean(rel),
     median = median(rel),
     max = max(rel),
-    sd = sd(rel)
-  )
+    sd = sd(rel))
 ```
 Fitted (black line)
 ```{r}
@@ -677,12 +676,11 @@ pA_risk <- ggplot(cur, aes(sev_max)) +
   theme_paper() +
   theme(plot.tag = element_text(face = "bold", size = 14))
 
-pB_risk <- ggplot(lg, aes(sev_max, p, colour = perda)) +
-  geom_hline(yintercept = c(.5, .8), linewidth = .3, linetype = 2, colour = "grey60") +
+pB_risk <- ggplot(lg, aes(sev_max, p*100, colour = perda)) +
+  geom_hline(yintercept = c(50, 80), linewidth = .3, linetype = 2, colour = "grey60") +
   geom_line(linewidth = .9) +
   scale_colour_manual(values = COR_L, name = "Yield loss") +
-  scale_y_continuous(labels = function(x) paste0(100 * x, "%"),
-                     limits = c(0, 1)) +
+  scale_y_continuous(limits = c(0, 100)) +
   labs(
     x = "Maximum target spot severity (%)",
     y = "Probability of exceeding the loss",
@@ -732,11 +730,11 @@ yl_plot = ylmer_simu_min %>%
     barwidth = 0.3,
     barheight = 12))+
   theme_paper() +
-  labs(
-    y = "Attainable yield (@/ha)",
+    labs(
+    y = "Attainable yield (@ ha⁻¹)",
     x = "Maximum target spot severity (%)",
-    fill = "L (@/ha)",
-    tag = "C")+
+    fill = "L (@ ha⁻¹)",
+    tag = "C") +
   theme(plot.tag = element_text(face = "bold", size = 14))
 
 yl_plot
@@ -1820,3 +1818,474 @@ write.csv(
   fileEncoding = "UTF-8"
 )
 ```
+
+# TESTE
+# Unconditional target spot risk
+
+This section estimates the probability that target spot causes yield loss above selected thresholds in a new untreated field **without fixing severity in advance**. Severity is drawn from the observed distribution of maximum severity in untreated checks, so the result combines (i) how intense epidemics were and (ii) how much yield each unit of severity removes.
+
+The analysis uses a nested (second-order) Monte Carlo design:
+
+- **Outer loop (`R_OUT` replicates)** represents uncertainty: fixed effects are drawn from their sampling distribution, the distribution of untreated severity is resampled by a two-stage cluster bootstrap (seasons, then trials within seasons), and efficacy is resampled by trial.
+- **Inner loop (`N_IN` draws)** represents variability among new fields: trial-level random effects and one untreated severity per field.
+
+Each outer replicate yields one risk estimate; the median and 2.5th–97.5th percentiles across replicates give the point estimate and 95% uncertainty interval.
+
+Three scenarios are compared as a sensitivity analysis for the severity distribution: all trials (primary), only trials retained by the 5-p.p. filter, and a beta distribution fitted to the bootstrap sample of all trials.
+
+```{r unconditional-risk-setup}
+suppressPackageStartupMessages({
+  library(lme4)
+  library(MASS)
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+  library(patchwork)
+  library(readr)
+})
+
+B <- "."
+dir.create(file.path(B, "outputs"), showWarnings = FALSE)
+
+set.seed(2060)
+
+R_OUT  <- 1000L                # outer replicates (uncertainty)
+N_IN   <- 5000L                # inner draws per replicate (new fields)
+A_MIN  <- 50                   # implausible attainable yield, as in Section 2.5
+L_THR  <- seq(0, 40, by = 1)   # loss thresholds for the curve (%)
+L_TAB  <- c(5, 10, 15, 20, 30) # loss thresholds for the table (%)
+K_GRID <- seq(0, 80, by = 1)   # program costs for the curve (@/ha)
+K_TAB  <- c(10, 20, 30, 40)    # program costs for the table (@/ha)
+
+# Resample x with replacement; safe when length(x) == 1.
+rs <- function(x, n) x[sample.int(length(x), n, replace = TRUE)]
+```
+
+## Data, damage model, efficacy, and independence check
+
+```{r unconditional-risk-data}
+d_u <- read.csv(
+  file.path(B, "mancha_alvo_parcelas_2022-2026.csv"),
+  encoding = "UTF-8"
+)
+d_u <- d_u[complete.cases(d_u[, c("prod", "sev_max")]), ]
+
+# Treatment means for ALL trials (before the amplitude filter).
+a_u_all <- aggregate(
+  cbind(prod, sev_max) ~ ensaio_id + safra + trat,
+  data = d_u,
+  FUN = mean
+)
+
+amp_u  <- tapply(a_u_all$sev_max, a_u_all$ensaio_id, function(x) diff(range(x)))
+keep_u <- names(amp_u)[amp_u >= 5]
+
+# Damage model: retained trials only, exactly as in the primary analysis.
+a_u <- a_u_all[a_u_all$ensaio_id %in% keep_u, ]
+a_u$ensaio_id <- factor(a_u$ensaio_id)
+
+m_u <- lmer(
+  prod ~ sev_max + (1 + sev_max | ensaio_id),
+  data = a_u,
+  REML = TRUE,
+  control = lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5))
+)
+
+fe_hat  <- fixef(m_u)
+V_fe    <- as.matrix(vcov(m_u))
+Sigma_u <- as.matrix(VarCorr(m_u)$ensaio_id)
+
+# Disease pressure: untreated checks of ALL trials (primary) and of retained trials.
+s0_all <- a_u_all %>%
+  filter(trat == 1, is.finite(sev_max)) %>%
+  transmute(
+    ensaio_id = as.character(ensaio_id),
+    safra = as.character(safra),
+    S0 = sev_max
+  )
+
+s0_ret <- s0_all %>% filter(ensaio_id %in% keep_u)
+
+seasons <- sort(unique(s0_all$safra))
+
+# Efficacy relative to the untreated check (retained trials).
+t1_u <- a_u[a_u$trat == 1, c("ensaio_id", "sev_max")]
+names(t1_u)[2] <- "sev_test"
+
+ef_u <- merge(a_u[a_u$trat != 1, ], t1_u, by = "ensaio_id")
+ef_u$C <- pmin(pmax(1 - ef_u$sev_max / ef_u$sev_test, 0), 1)
+ef_u <- ef_u[is.finite(ef_u$C), ]
+
+C_by_trial <- split(ef_u$C, as.character(ef_u$ensaio_id))
+C_by_trial <- C_by_trial[lengths(C_by_trial) > 0]
+
+cat(
+  "Untreated checks: all trials =", nrow(s0_all),
+  "; retained trials =", nrow(s0_ret),
+  "; efficacy values =", nrow(ef_u), "\n"
+)
+
+# Independence check assumed by the simulation:
+# is the trial-specific damage slope related to disease pressure?
+co_u <- coef(m_u)$ensaio_id
+indep <- merge(
+  data.frame(ensaio_id = rownames(co_u), slope = co_u[, 2]),
+  s0_ret,
+  by = "ensaio_id"
+)
+ct_u <- cor.test(indep$slope, indep$S0, method = "spearman", exact = FALSE)
+
+cat(
+  "Spearman rho (BLUP slope vs untreated severity) =",
+  round(unname(ct_u$estimate), 2),
+  "; P =", signif(ct_u$p.value, 2),
+  "; n =", nrow(indep), "trials\n"
+)
+```
+
+## Samplers for the severity distribution
+
+```{r unconditional-risk-samplers}
+# Two-stage cluster bootstrap: resample seasons, then trials within each season.
+boot_two_stage <- function(s0) {
+  by_season <- split(s0$S0, s0$safra)
+  pick <- sample(names(by_season), length(by_season), replace = TRUE)
+  unlist(
+    lapply(by_season[pick], function(x) rs(x, length(x))),
+    use.names = FALSE
+  )
+}
+
+# Beta distribution fitted by moments to a severity sample (%), returning n draws.
+beta_draw <- function(x, n) {
+  p  <- pmin(pmax(x / 100, 1e-4), 1 - 1e-4)
+  mu <- mean(p)
+  v  <- stats::var(p)
+  k  <- mu * (1 - mu) / v - 1
+  if (!is.finite(k) || k <= 0) {
+    return(rs(x, n))  # fall back to the empirical sample
+  }
+  100 * stats::rbeta(n, mu * k, (1 - mu) * k)
+}
+
+# Bootstrap efficacy by trial.
+boot_efficacy <- function() {
+  pick <- sample(names(C_by_trial), length(C_by_trial), replace = TRUE)
+  unlist(C_by_trial[pick], use.names = FALSE)
+}
+
+SCEN <- c(
+  "All trials (empirical)",
+  "Retained trials (empirical)",
+  "All trials (beta)"
+)
+```
+
+## Nested Monte Carlo simulation
+
+`findInterval()` on sorted draws gives the exceedance probabilities for all thresholds at once, which keeps the run time short.
+
+```{r unconditional-risk-simulation}
+exc <- array(
+  NA_real_,
+  dim = c(R_OUT, length(L_THR), length(SCEN)),
+  dimnames = list(NULL, as.character(L_THR), SCEN)
+)
+
+be <- array(
+  NA_real_,
+  dim = c(R_OUT, length(K_GRID), length(SCEN)),
+  dimnames = list(NULL, as.character(K_GRID), SCEN)
+)
+
+exc_season <- array(
+  NA_real_,
+  dim = c(R_OUT, length(L_TAB), length(seasons)),
+  dimnames = list(NULL, as.character(L_TAB), seasons)
+)
+
+p_slope_pos <- numeric(R_OUT)
+p_kept      <- numeric(R_OUT)
+
+for (r in seq_len(R_OUT)) {
+
+  # Uncertainty: population parameters.
+  beta_r <- MASS::mvrnorm(1, fe_hat, V_fe)
+
+  # Variability: new fields.
+  u <- MASS::mvrnorm(N_IN, c(0, 0), Sigma_u)
+  A <- beta_r[1] + u[, 1]
+  b <- beta_r[2] + u[, 2]
+
+  ok <- A > A_MIN
+  p_kept[r] <- mean(ok)
+  A <- A[ok]
+  b <- b[ok]
+  n <- length(A)
+  p_slope_pos[r] <- mean(b > 0)
+
+  # Uncertainty: which epidemics and which efficacies were observed.
+  s_all_r <- boot_two_stage(s0_all)
+  s_ret_r <- boot_two_stage(s0_ret)
+  C       <- rs(boot_efficacy(), n)
+
+  S_list <- list(
+    rs(s_all_r, n),
+    rs(s_ret_r, n),
+    beta_draw(s_all_r, n)
+  )
+
+  for (j in seq_along(SCEN)) {
+    S <- S_list[[j]]
+
+    # P(loss > l) = 1 - #(loss <= l) / n
+    L_sorted <- sort(-100 * b * S / A)
+    exc[r, , j] <- 1 - findInterval(L_THR, L_sorted) / n
+
+    # P(gain >= K) = 1 - #(gain < K) / n
+    G_sorted <- sort(-b * C * S)
+    be[r, , j] <- 1 - findInterval(K_GRID, G_sorted, left.open = TRUE) / n
+  }
+
+  # Season-specific risk (all trials within each season).
+  for (s in seasons) {
+    xs <- s0_all$S0[s0_all$safra == s]
+    L_s <- sort(-100 * b * rs(rs(xs, length(xs)), n) / A)
+    exc_season[r, , s] <- 1 - findInterval(L_TAB, L_s) / n
+  }
+}
+
+cat(
+  "Mean share of draws kept (A >", A_MIN, "):", round(mean(p_kept), 3),
+  "; P(slope > 0):", round(mean(p_slope_pos), 3), "\n"
+)
+```
+
+## Summaries and tables
+
+```{r unconditional-risk-tables}
+summ3 <- function(x) {
+  c(
+    median = stats::median(x),
+    lo = unname(stats::quantile(x, 0.025)),
+    hi = unname(stats::quantile(x, 0.975))
+  )
+}
+
+fmt_ui <- function(x) {
+  sprintf(
+    "%.2f (%.2f–%.2f)",
+    stats::median(x),
+    stats::quantile(x, 0.025),
+    stats::quantile(x, 0.975)
+  )
+}
+
+risk_curve <- bind_rows(lapply(SCEN, function(j) {
+  data.frame(
+    scenario = j,
+    loss = L_THR,
+    t(apply(exc[, , j], 2, summ3)),
+    row.names = NULL
+  )
+}))
+
+be_curve <- bind_rows(lapply(SCEN, function(j) {
+  data.frame(
+    scenario = j,
+    cost = K_GRID,
+    t(apply(be[, , j], 2, summ3)),
+    row.names = NULL
+  )
+}))
+
+# Table A: unconditional risk of yield loss, pooled and by season.
+tab_risk <- data.frame(
+  loss_threshold = paste0("> ", L_TAB, "%"),
+  pooled_all_trials = sapply(
+    as.character(L_TAB),
+    function(l) fmt_ui(exc[, l, SCEN[1]])
+  ),
+  pooled_retained_trials = sapply(
+    as.character(L_TAB),
+    function(l) fmt_ui(exc[, l, SCEN[2]])
+  ),
+  pooled_beta = sapply(
+    as.character(L_TAB),
+    function(l) fmt_ui(exc[, l, SCEN[3]])
+  ),
+  sapply(seasons, function(s) {
+    sapply(as.character(L_TAB), function(l) fmt_ui(exc_season[, l, s]))
+  }),
+  check.names = FALSE,
+  row.names = NULL
+)
+
+# Conditional break-even severity: lowest S0 with P(gain >= K) >= 0.5
+# (same definition as the break-even analysis).
+N_STAR <- 40000L
+fe_star <- MASS::mvrnorm(N_STAR, fe_hat, V_fe)
+u_star  <- MASS::mvrnorm(N_STAR, c(0, 0), Sigma_u)
+b_star  <- fe_star[, 2] + u_star[, 2]
+C_star  <- rs(ef_u$C, N_STAR)
+S_grid  <- seq(0, 60, by = 0.5)
+
+s_star <- sapply(K_TAB, function(k) {
+  p <- vapply(S_grid, function(s) mean(-b_star * C_star * s >= k), numeric(1))
+  S_grid[which(p >= 0.5)[1]]
+})
+
+# Table B: unconditional break-even probability and share of epidemics
+# intense enough to justify spraying.
+tab_be <- data.frame(
+  cost_arroba_ha = K_TAB,
+  P_break_even_unconditional = sapply(
+    as.character(K_TAB),
+    function(k) fmt_ui(be[, k, SCEN[1]])
+  ),
+  break_even_severity_P50 = s_star,
+  share_trials_above = sapply(s_star, function(s) {
+    if (is.na(s)) NA_real_ else round(mean(s0_all$S0 >= s), 2)
+  }),
+  row.names = NULL
+)
+
+# Table C: distribution of disease pressure.
+tab_s0 <- bind_rows(s0_all, mutate(s0_all, safra = "Pooled")) %>%
+  group_by(safra) %>%
+  summarise(
+    n_trials = n(),
+    mean = mean(S0),
+    median = stats::median(S0),
+    q10 = unname(stats::quantile(S0, 0.10)),
+    q90 = unname(stats::quantile(S0, 0.90)),
+    share_above_20 = mean(S0 > 20),
+    .groups = "drop"
+  )
+
+write_csv(risk_curve, file.path(B, "outputs", "risco_incondicional_curva.csv"))
+write_csv(be_curve,   file.path(B, "outputs", "equilibrio_incondicional_curva.csv"))
+write_csv(tab_risk,   file.path(B, "outputs", "risco_incondicional_tabela.csv"))
+write_csv(tab_be,     file.path(B, "outputs", "equilibrio_incondicional_tabela.csv"))
+write_csv(tab_s0,     file.path(B, "outputs", "pressao_doenca_testemunhas.csv"))
+
+print(tab_s0)
+print(tab_risk)
+print(tab_be)
+```
+
+## Figure
+
+Panel A shows the observed disease pressure. Panel B shows the unconditional probability of exceeding each loss threshold. Panel C shows the unconditional probability that a program breaks even. Ribbons are 95% uncertainty intervals for the primary scenario; dashed and dotted lines are the sensitivity scenarios.
+
+```{r unconditional-risk-figure, fig.width=12, fig.height=4.2}
+pal_season <- setNames(
+  c("#D8B07A", "#A86F3A", "#7FA7C9", "#3B6E9C", "#5E3A1E", "#B5452F")[seq_along(seasons)],
+  seasons
+)
+
+pal_scen <- setNames(c("#3B6E9C", "#A86F3A", "grey30"), SCEN)
+lty_scen <- setNames(c("solid", "dashed", "dotted"), SCEN)
+
+pA_u <- ggplot(s0_all, aes(S0)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 5,
+    boundary = 0,
+    fill = "grey80",
+    colour = "white"
+  ) +
+  geom_rug(
+    aes(colour = safra),
+    sides = "b",
+    length = grid::unit(0.05, "npc"),
+    linewidth = 0.6
+  ) +
+  scale_colour_manual(values = pal_season, name = "Season") +
+  scale_x_continuous(limits = c(0, 60), breaks = seq(0, 60, 10)) +
+  labs(
+    x = "Maximum severity in the untreated check (%)",
+    y = "Density",
+    tag = "A"
+  ) +
+  theme_paper() +
+  theme(
+    legend.position = "top",
+    plot.tag = element_text(face = "bold", size = 14)
+  )
+
+pB_u <- ggplot(risk_curve, aes(loss, median)) +
+  geom_ribbon(
+    data = filter(risk_curve, scenario == SCEN[1]),
+    aes(ymin = lo, ymax = hi),
+    fill = pal_scen[1],
+    alpha = 0.2
+  ) +
+  geom_line(aes(colour = scenario, linetype = scenario), linewidth = 0.9) +
+  scale_colour_manual(values = pal_scen, name = NULL) +
+  scale_linetype_manual(values = lty_scen, name = NULL) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%"), limits = c(0, 1)) +
+  labs(
+    x = "Yield loss threshold (%)",
+    y = "Probability of exceeding the loss",
+    tag = "B"
+  ) +
+  theme_paper() +
+  theme(plot.tag = element_text(face = "bold", size = 14))
+
+pC_u <- ggplot(be_curve, aes(cost, median)) +
+  geom_hline(yintercept = c(0.5, 0.8), linetype = 2, linewidth = 0.3, colour = "grey60") +
+  geom_ribbon(
+    data = filter(be_curve, scenario == SCEN[1]),
+    aes(ymin = lo, ymax = hi),
+    fill = pal_scen[1],
+    alpha = 0.2
+  ) +
+  geom_line(aes(colour = scenario, linetype = scenario), linewidth = 0.9) +
+  scale_colour_manual(values = pal_scen, name = NULL) +
+  scale_linetype_manual(values = lty_scen, name = NULL) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%"), limits = c(0, 1)) +
+  labs(
+    x = "Program cost (@/ha)",
+    y = "Probability that gain covers cost",
+    tag = "C"
+  ) +
+  theme_paper() +
+  theme(plot.tag = element_text(face = "bold", size = 14))
+
+fig_uncond <- pA_u + pB_u + pC_u +
+  plot_layout(widths = c(1, 1, 1), guides = "collect") &
+  theme(legend.position = "bottom")
+
+salva(
+  fig_uncond,
+  file.path(B, "outputs", "fig_risco_incondicional.png"),
+  w = 12,
+  h = 4.6
+)
+
+fig_uncond
+```
+```{r}
+pD_uncond <- ggplot(
+  dplyr::filter(risk_curve, scenario == SCEN[1]),
+  aes(loss, median*100)
+) +
+  geom_hline(yintercept = c(50, 80), linetype = 2,
+             linewidth = 0.3, colour = "grey60") +
+  geom_ribbon(aes(ymin = lo*100, ymax = hi*100), fill = "#3B6E9C", alpha = 0.2) +
+  geom_line(colour = "black", linewidth = 1) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = "Yield loss threshold (%)",
+       y = "Probability of exceeding the loss",
+       tag = "D") +
+  theme_paper() +
+  theme(plot.tag = element_text(face = "bold", size = 14))
+
+fig_loss_risk <-
+  (pA_risk + labs(tag = "A") | pB_risk + labs(tag = "B")) /
+  (yl_plot + labs(tag = "C") | pD_uncond)
+
+salva(fig_loss_risk, "fig/losses_simu.png", w = 12, h = 9)
+```
+
