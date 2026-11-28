@@ -144,7 +144,7 @@ d |>
 ```
 ```{r}
 d |> 
-  group_by(uf) |> 
+  group_by(safra) |> 
   summarise(
     sev_mean = mean(sev_max, na.rm = TRUE),
     sev_median = median(sev_max, na.rm = TRUE),
@@ -157,6 +157,7 @@ d |>
     sd_prod = sd(prod, na.rm = TRUE)
   )
 ```
+
 ```{r}
 sev_prop <- d$sev_max / 100
 
@@ -258,6 +259,7 @@ resumo <- function(m, rotulo, dados) {
 }
 
 m <- lmer(prod ~ sev_max + (1 + sev_max | ensaio_id), a, REML = TRUE, control = ctl)
+
 d$ensaio_id <- factor(d$ensaio_id)
 
 mp <- lmer(prod ~ sev_max + (1 + sev_max | ensaio_id), d, REML = TRUE, control = ctl)
@@ -283,6 +285,15 @@ write.csv(
 )
 print(format(C, digits = 3))
 ```
+
+```{r}
+summary(m)
+```
+
+```{r}
+confint(m)
+```
+
 
 ## Trial-specific effects
 
@@ -424,6 +435,20 @@ salva(
   h = 3.8
 )
 
+```
+```{r}
+a |> 
+  filter(rel <= 100) |> 
+  summarise(
+    min = min(rel),
+    mean = mean(rel),
+    median = median(rel),
+    max = max(rel),
+    sd = sd(rel)
+  )
+```
+```{r}
+gr
 ```
 
 ```{r}
