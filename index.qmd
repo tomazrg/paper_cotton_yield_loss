@@ -7,23 +7,23 @@ format:
     css: styles.css
 ---
 
-Here, we provide the code used to introduces the EpiExposure, an R package for modeling and interpreting epidemiological exposure–lag–response relationships, simulating exposure profiles, and predicting plant disease outcomes from environmental drivers.
- 
-A preprint version of this work has been available at [here](https://zenodo.org/records/24408928).
+Here, we provide the data and R code used to quantify target spot damage and yield-loss risk in cotton and to evaluate the profitability of fungicide programs and the value of disease information, using hierarchical simulation based on field trials conducted in the Brazilian Cerrado from 2022/23 to 2025/26.
+
+A preprint version of this work is available [here]().
 
 ------------------------------------------------------------------------
 
-## Why is this package important?
+## Why is this study important?
 
 <div style="text-align: justify;">
 
-In plant disease epidemiology, environmental effects are often non-linear, cumulative, and time-dependent. Traditional approaches commonly summarize environmental conditions within predefined temporal windows, which may obscure delayed or continuously varying associations. EpiExposure provides a unified DLNM-based workflow for preserving exposure profiles, modeling lagged associations, and translating fitted models into epidemiologically interpretable summaries, simulations, and predictions.
+Target spot, caused by *Corynespora cassiicola*, is established across the main cotton-producing regions of Brazil, yet the yield losses it causes and the economic return of fungicide programs remain poorly quantified under tropical conditions. Because the yield response to disease varies among fields and seasons, a single average damage coefficient can misrepresent the losses expected in a particular field. We used a hierarchical damage model and Monte Carlo simulation to estimate the probability of yield loss in a new field, the probability that fungicide programs pay for themselves, and the economic value of knowing disease pressure before the spray decision. These probabilistic estimates support more informed and economically sound target spot management.
 
 </div>
 
 ------------------------------------------------------------------------
 
-![](fig/workflow.png){fig-align="center" width="100%"}
+![](fig/fig1_damage.png){fig-align="center" width="100%"}
 
 ------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@ In plant disease epidemiology, environmental effects are often non-linear, cumul
 
 <p style="max-width:600px;">
 
-I'm Ricardo G. Tomáz, a Brazilian PhD Student in Plant Pathology (UFV) and I am doing my PhD Sandwich Program at LSU (EUA). I have strong expertise in crop disease epidemiology, predictive modeling, and yield-loss simulation in crops such as soybean, wheat, and maize. In addition, I have worked with remote sensing to identify and quantify important disease in rice.
+I'm Ricardo G. Tomáz, a Brazilian PhD Student in Plant Pathology (UFV) and I am doing my PhD Sandwich Program at LSU (EUA). I have strong expertise in crop disease epidemiology, predictive modeling, and yield-loss simulation in crops such as soybean, rice, maize, and wheat. In addition, I have worked with remote sensing to identify and quantify important disease in rice.
 
 </p>
 :::
