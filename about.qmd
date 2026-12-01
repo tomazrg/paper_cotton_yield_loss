@@ -4,19 +4,22 @@ message: false
 warning: false
 ---
 
+# Packages
 
-# Setup
-
-Packages, output folders, figure theme, colors, and axis labels.
-
-```{r setup}
+```{r}
 library(dplyr)
 library(tidyr)
 library(readr)
 library(ggplot2)
 library(patchwork)
 library(lme4)
+```
 
+# Setup
+
+Output folders, figure theme, colors, and axis labels.
+
+```{r setup}
 dir.create("fig", showWarnings = FALSE)
 dir.create("data", showWarnings = FALSE)
 
