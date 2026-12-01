@@ -569,12 +569,12 @@ fig2
 
 ## Break-even
 
-Yield gain in a new field, G = −b C S0, from 40,000 draws of damage slope and efficacy. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
+Yield gain in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
 
 ```{r break-even}
 set.seed(2026)
 
-n_be <- 40000
+n_be <- 50000
 b_be <- draw_slopes(n_be)
 C_be <- sample(treatments$efficacy, n_be, replace = TRUE)
 sev_grid <- seq(0, 60, by = 0.5)
@@ -879,7 +879,7 @@ fig4
 
 # Global sensitivity of net return
 
-Net return R = −b C S0 − K. Inputs are sampled independently; cost is uniform between 0 and 80 @ ha⁻¹. PRCC uses 20,000 samples; Sobol indices use pick-freeze estimators with two matrices of 10,000 samples.
+Net return R = −b C S0 − K. Inputs are sampled independently; cost is uniform between 0 and 80 @ ha⁻¹. PRCC uses 50,000 samples; Sobol indices use pick-freeze estimators with two matrices of 50,000 samples.
 
 ```{r gsa}
 gsa_inputs <- c(
@@ -891,7 +891,7 @@ gsa_inputs <- c(
 
 set.seed(2040)
 
-n_prcc <- 20000
+n_prcc <- 50000
 gsa_sample <- tibble(
   damage = resample(-b_be, n_prcc),
   severity = resample(checks$S0, n_prcc),
@@ -922,7 +922,7 @@ prcc_table <- tibble(input = names(gsa_inputs), label = unname(gsa_inputs)) |>
 
 set.seed(2050)
 
-n_sobol <- 10000
+n_sobol <- 50000
 
 to_inputs <- function(U) {
   tibble(
