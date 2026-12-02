@@ -125,6 +125,13 @@ descriptive <- bind_rows(mutate(plots_ret, safra = "Pooled"), plots_ret) |>
 write_csv(trial_selection, "data/trial_selection.csv")
 write_csv(descriptive, "data/descriptive_statistics.csv")
 ```
+```{r}
+unique(plots_ret$trat)
+```
+
+```{r}
+trial_selection
+```
 
 # Damage model
 
@@ -362,7 +369,7 @@ write_csv(treatments, "data/treatment_efficacy.csv")
 
 ## Conditional risk
 
-Relative loss in a new field, L(S) = −100 b S / A, from 50,000 draws of fixed and random effects.
+Relative loss in a new field, L(S) = −100 x b x S / A, from 50,000 draws of fixed and random effects.
 
 ```{r loss-risk}
 set.seed(2026)
@@ -560,7 +567,8 @@ p2d <- ggplot(filter(risk_curve, scenario == "All trials"), aes(loss, 100 * medi
 
 fig2 <- (p2a | p2b) / (p2c | p2d)
 
-ggsave("fig/fig2_loss_risk.png", fig2, width = 12, height = 9, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig2_loss_risk.png", fig2, width = 12,
+       height = 9, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig2
 ```
