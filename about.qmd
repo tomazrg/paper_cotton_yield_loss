@@ -1010,3 +1010,11 @@ ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 
 
 fig5
 ```
+```{r}
+damage_coef
+VarCorr(m)
+range(trial_fits$slope)
+sum(trial_fits$slope > 0)
+loss_checks
+```
+
