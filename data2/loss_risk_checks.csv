@@ -1,0 +1,5 @@
+metric,value
+p_slope_positive,0.023720948837953518
+trials_loss_gt10_at_sev10,0.05128205128205128
+trials_loss_gt10_at_sev20,0.6666666666666666
+trials_loss_gt10_at_sev30,0.8461538461538461

@@ -1010,11 +1010,50 @@ ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 
 
 fig5
 ```
+# Heterogeneity
 ```{r}
 damage_coef
+```
+
+```{r}
 VarCorr(m)
+```
+
+```{r}
 range(trial_fits$slope)
+```
+
+```{r}
 sum(trial_fits$slope > 0)
+```
+
+```{r}
 loss_checks
+```
+```{r}
+loss_curve |> filter(threshold == 10, sev_max %in% c(10, 20, 30))
+```
+
+```{r}
+gain_fraction_summary
+```
+
+```{r}
+voi_prior
+```
+
+```{r}
+sd(checks$S0)
+sd(checks_ret$S0)
+```
+```{r}
+gain_model
+```
+
+```{r}
+gain_by_class
+```
+```{r}
+cor(treatments$efficacy, treatments$sev_check, method = "spearman")
 ```
 
