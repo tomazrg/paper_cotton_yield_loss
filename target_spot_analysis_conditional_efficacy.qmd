@@ -67,7 +67,7 @@ lab_sev0   <- "Maximum severity in the untreated check (%)"
 lab_yield  <- expression(paste("Seed cotton yield (@ ", ha^-1, ")"))
 lab_att    <- expression(paste("Attainable yield (@ ", ha^-1, ")"))
 lab_abs    <- expression(paste("L (@ ", ha^-1, ")"))
-lab_gain   <- expression(paste("Yield gain from the spray program (@ ", ha^-1, ")"))
+lab_gain   <- expression(paste("Yield protection from the spray program (@ ", ha^-1, ")"))
 lab_cost   <- expression(paste("Program cost (@ ", ha^-1, ")"))
 lab_return <- expression(paste("Expected net return (@ ", ha^-1, ")"))
 lab_evpi   <- expression(paste("EVPI for severity (@ ", ha^-1, ")"))
@@ -706,7 +706,7 @@ p3b <- ggplot(break_even, aes(sev_check, cost, fill = p)) +
     limits = c(0, 1),
     breaks = c(0, 0.25, 0.5, 0.75, 1),
     labels = c("0%", "25%", "50%", "75%", "100%"),
-    name = "P(gain ≥ cost)",
+    name = "P(G ≥ C)",
     guide = guide_colorbar(barwidth = 0.35, barheight = 7)
   ) +
   scale_x_continuous(breaks = seq(0, 60, 10), expand = c(0, 0)) +
