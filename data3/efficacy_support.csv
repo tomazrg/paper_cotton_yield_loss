@@ -1,0 +1,2 @@
+n_treatments,n_efficacy_le_0,n_efficacy_lt_001,n_efficacy_gt_099,s0_min,s0_max,n_trials_s0_gt_45,n_treatments_s0_gt_45
+319,2,2,0,8.25,58.275,4,35

@@ -1,0 +1,3 @@
+analysis,proportion_discarded,max_proportion_discarded
+"Conditional risk (50,000 draws)",4.0000000000040004e-5,4.0000000000040004e-5
+"Unconditional risk (mean over 1,000 replicates)",3.999999999999637e-5,6.000000000000449e-4

@@ -1,0 +1,1059 @@
+---
+title: ""
+message: false
+warning: false
+---
+
+# Packages
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(patchwork)
+library(lme4)
+```
+
+# Setup
+
+Output folders, figure theme, colors, and axis labels.
+
+```{r setup}
+dir.create("fig", showWarnings = FALSE)
+dir.create("data", showWarnings = FALSE)
+
+font_family <- if ("Arial" %in% systemfonts::system_fonts()$family) "Arial" else "sans"
+
+theme_paper <- function(base_size = 12) {
+  theme_classic(base_size = base_size, base_family = font_family) %+replace%
+    theme(
+      axis.line = element_line(linewidth = 0.3, colour = "grey15"),
+      axis.ticks = element_line(linewidth = 0.3, colour = "grey15"),
+      axis.text = element_text(colour = "grey15", size = rel(0.9)),
+      axis.title = element_text(colour = "grey5"),
+      legend.key.size = unit(0.38, "cm"),
+      legend.title = element_text(size = rel(0.9)),
+      legend.text = element_text(size = rel(0.85)),
+      legend.background = element_blank(),
+      plot.tag = element_text(face = "bold", size = 14),
+      plot.margin = margin(6, 10, 6, 6)
+    )
+}
+
+col_season <- c(
+  "2022-23" = "#D8B07A",
+  "2023-24" = "#A86F3A",
+  "2024-25" = "#7FA7C9",
+  "2025-26" = "#3B6E9C"
+)
+
+col_loss <- c(
+  "> 5%" = "#BFD3E6",
+  "> 10%" = "#7FA7C9",
+  "> 15%" = "#3B6E9C",
+  "> 20%" = "#A86F3A",
+  "> 30%" = "#5E3A1E"
+)
+
+col_slope <- c(
+  "Weaker damage" = "#86ADD0",
+  "Point estimate" = "#3B6E9C",
+  "Stronger damage" = "#7A4A21"
+)
+
+lab_sev    <- "Maximum target spot severity (%)"
+lab_sev0   <- "Maximum severity in the untreated check (%)"
+lab_yield  <- expression(paste("Seed cotton yield (@ ", ha^-1, ")"))
+lab_att    <- expression(paste("Attainable yield (@ ", ha^-1, ")"))
+lab_abs    <- expression(paste("L (@ ", ha^-1, ")"))
+lab_gain   <- expression(paste("Yield gain from the spray program (@ ", ha^-1, ")"))
+lab_cost   <- expression(paste("Program cost (@ ", ha^-1, ")"))
+lab_return <- expression(paste("Expected net return (@ ", ha^-1, ")"))
+lab_evpi   <- expression(paste("EVPI for severity (@ ", ha^-1, ")"))
+lab_real   <- expression(paste("Realized information value (@ ", ha^-1, ")"))
+lab_slope  <- expression(paste("Yield-loss slope (@ ", ha^-1, " ", p.p.^-1, ")"))
+```
+
+# Data
+
+Treatment means by trial. Trials with less than 5 p.p. of severity range among treatments are excluded from the damage model.
+
+```{r data}
+plots <- read_csv("mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE) |>
+  filter(!is.na(prod), !is.na(sev_max))
+
+means_all <- plots |>
+  group_by(ensaio_id, safra, trat) |>
+  summarise(prod = mean(prod), sev_max = mean(sev_max), .groups = "drop")
+
+trial_selection <- means_all |>
+  group_by(ensaio_id, safra) |>
+  summarise(
+    amplitude = diff(range(sev_max)),
+    sev_check = sev_max[trat == 1][1],
+    .groups = "drop"
+  ) |>
+  mutate(retained = amplitude >= 5)
+
+retained_ids <- trial_selection$ensaio_id[trial_selection$retained]
+
+means <- means_all |>
+  filter(ensaio_id %in% retained_ids) |>
+  mutate(ensaio_id = factor(ensaio_id))
+
+plots_ret <- plots |>
+  filter(ensaio_id %in% retained_ids) |>
+  mutate(ensaio_id = factor(ensaio_id))
+
+descriptive <- bind_rows(mutate(plots_ret, safra = "Pooled"), plots_ret) |>
+  group_by(safra) |>
+  summarise(
+    n_plots = n(),
+    severity_mean = mean(sev_max),
+    severity_median = median(sev_max),
+    severity_min = min(sev_max),
+    severity_max = max(sev_max),
+    severity_sd = sd(sev_max),
+    yield_mean = mean(prod),
+    yield_min = min(prod),
+    yield_max = max(prod),
+    yield_sd = sd(prod),
+    .groups = "drop"
+  )
+
+write_csv(trial_selection, "data/trial_selection.csv")
+write_csv(descriptive, "data/descriptive_statistics.csv")
+```
+```{r}
+unique(plots_ret$trat)
+```
+
+```{r}
+trial_selection
+```
+
+# Damage model
+
+Linear mixed model with random intercepts and slopes for trials, fitted to treatment means (primary) and to plot data with and without a block effect (robustness). Relative damage and its standard error are obtained by the delta method.
+
+```{r damage-model}
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5))
+
+m  <- lmer(prod ~ sev_max + (1 + sev_max | ensaio_id), data = means, REML = TRUE, control = ctrl)
+mp <- lmer(prod ~ sev_max + (1 + sev_max | ensaio_id), data = plots_ret, REML = TRUE, control = ctrl)
+mb <- lmer(
+  prod ~ sev_max + (1 + sev_max | ensaio_id) + (1 | ensaio_id:bloco),
+  data = plots_ret, REML = TRUE, control = ctrl
+)
+
+summarise_fit <- function(fit, label) {
+  b <- unname(fixef(fit))
+  V <- as.matrix(vcov(fit))
+  se <- sqrt(diag(V))
+  rel <- 100 * b[2] / b[1]
+  grad <- 100 * c(-b[2] / b[1]^2, 1 / b[1])
+  se_rel <- sqrt(drop(t(grad) %*% V %*% grad))
+  sd_re <- unname(attr(VarCorr(fit)$ensaio_id, "stddev"))
+  mf <- model.frame(fit)
+  tibble(
+    model = label,
+    n_obs = nrow(mf),
+    n_trials = nlevels(mf$ensaio_id),
+    intercept = b[1],
+    intercept_se = se[1],
+    slope = b[2],
+    slope_se = se[2],
+    slope_lower = b[2] - 1.96 * se[2],
+    slope_upper = b[2] + 1.96 * se[2],
+    relative_damage = rel,
+    relative_lower = rel - 1.96 * se_rel,
+    relative_upper = rel + 1.96 * se_rel,
+    sd_intercept = sd_re[1],
+    sd_slope = sd_re[2]
+  )
+}
+
+damage_coef <- bind_rows(
+  summarise_fit(m, "Treatment means"),
+  summarise_fit(mp, "Plots"),
+  summarise_fit(mb, "Plots + block")
+)
+
+trial_fits <- coef(m)$ensaio_id |>
+  as_tibble(rownames = "ensaio_id") |>
+  rename(intercept = `(Intercept)`, slope = sev_max) |>
+  left_join(
+    means |>
+      group_by(ensaio_id) |>
+      summarise(safra = first(safra), xmin = min(sev_max), xmax = max(sev_max)) |>
+      mutate(ensaio_id = as.character(ensaio_id)),
+    by = "ensaio_id"
+  ) |>
+  mutate(relative_damage = 100 * slope / intercept)
+
+means <- means |>
+  mutate(
+    relative_yield = 100 * prod /
+      trial_fits$intercept[match(as.character(ensaio_id), trial_fits$ensaio_id)]
+  )
+
+relative_summary <- bind_rows(mutate(means, safra = "Pooled"), means) |>
+  filter(relative_yield <= 100) |>
+  group_by(safra) |>
+  summarise(
+    min = min(relative_yield),
+    mean = mean(relative_yield),
+    median = median(relative_yield),
+    max = max(relative_yield),
+    sd = sd(relative_yield),
+    .groups = "drop"
+  )
+
+write_csv(damage_coef, "data/damage_coefficients.csv")
+write_csv(trial_fits, "data/damage_trial_fits.csv")
+write_csv(relative_summary, "data/relative_yield_summary.csv")
+```
+
+## Figure 1
+
+Distributions of severity and yield (A, B), and the damage relationship in absolute (C) and relative (D) terms.
+
+```{r fig1}
+sev_p <- plots_ret$sev_max / 100
+beta_k <- mean(sev_p) * (1 - mean(sev_p)) / var(sev_p) - 1
+beta_a <- mean(sev_p) * beta_k
+beta_b <- (1 - mean(sev_p)) * beta_k
+
+fe <- fixef(m)
+V <- as.matrix(vcov(m))
+dc <- damage_coef[1, ]
+
+population <- tibble(x = seq(0, max(means$sev_max), length.out = 100)) |>
+  mutate(
+    fit = fe[1] + fe[2] * x,
+    se = sqrt(V[1, 1] + 2 * x * V[1, 2] + x^2 * V[2, 2]),
+    relative = 100 + dc$relative_damage * x
+  )
+
+label_c <- sprintf(
+  "y = %.1f − %.2f x\n95%% CI slope: −%.2f to −%.2f",
+  fe[1], -fe[2], -dc$slope_lower, -dc$slope_upper
+)
+
+label_d <- sprintf(
+  "y = 100 − %.2f x\n95%% CI: %.2f to %.2f",
+  -dc$relative_damage, -dc$relative_upper, -dc$relative_lower
+)
+
+p1a <- ggplot(plots_ret, aes(sev_max)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 12, fill = "#A86F3A", colour = "white") +
+  stat_function(
+    fun = function(x) dbeta(x / 100, beta_a, beta_b) / 100,
+    xlim = c(0, 60), linewidth = 2
+  ) +
+  labs(x = lab_sev, y = "Density", tag = "A") +
+  theme_paper()
+
+p1b <- ggplot(plots_ret, aes(prod)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 12, fill = "#3B6E9C", colour = "white") +
+  stat_function(
+    fun = dnorm,
+    args = list(mean = mean(plots_ret$prod), sd = sd(plots_ret$prod)),
+    linewidth = 2
+  ) +
+  labs(x = lab_yield, y = "Density", tag = "B") +
+  theme_paper()
+
+p1c <- ggplot() +
+  geom_point(data = means, aes(sev_max, prod, colour = safra), size = 0.7, alpha = 0.5) +
+  geom_segment(
+    data = trial_fits,
+    aes(
+      x = xmin, xend = xmax,
+      y = intercept + slope * xmin, yend = intercept + slope * xmax,
+      colour = safra
+    ),
+    linewidth = 0.35
+  ) +
+  geom_ribbon(
+    data = population,
+    aes(x, ymin = fit - 1.96 * se, ymax = fit + 1.96 * se),
+    fill = "grey10", alpha = 0.18
+  ) +
+  geom_line(data = population, aes(x, fit), linewidth = 1.1) +
+  annotate(
+    "text", x = Inf, y = Inf, label = label_c,
+    hjust = 1.02, vjust = 1.2, size = 3, family = font_family
+  ) +
+  scale_colour_manual(values = col_season, name = "Season") +
+  labs(x = NULL, y = lab_yield, tag = "C") +
+  theme_paper() +
+  theme(axis.text.x = element_blank())
+
+p1d <- ggplot() +
+  geom_hline(yintercept = 100, linewidth = 0.3, linetype = 2, colour = "grey50") +
+  geom_point(data = means, aes(sev_max, relative_yield, colour = safra), size = 0.7, alpha = 0.5) +
+  geom_segment(
+    data = trial_fits,
+    aes(
+      x = xmin, xend = xmax,
+      y = 100 + relative_damage * xmin, yend = 100 + relative_damage * xmax,
+      colour = safra
+    ),
+    linewidth = 0.35
+  ) +
+  geom_line(data = population, aes(x, relative), linewidth = 1.1) +
+  annotate(
+    "text", x = Inf, y = Inf, label = label_d,
+    hjust = 1.02, vjust = 1.2, size = 3, family = font_family
+  ) +
+  scale_colour_manual(values = col_season, name = "Season") +
+  scale_y_continuous(limits = c(50, 100)) +
+  labs(x = lab_sev, y = "Relative yield (% of disease-free yield)", tag = "D") +
+  theme_paper()
+
+fig1 <- ((p1a / p1b) | (p1c / p1d)) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+
+ggsave("fig/fig1_damage.png", fig1, width = 12, height = 8, dpi = 600, device = ragg::agg_png, bg = "white")
+
+fig1
+```
+
+# Fungicide efficacy and shared helpers
+
+Efficacy and observed yield gain of each treatment relative to its untreated check, and functions used by the simulations.
+
+```{r efficacy}
+treatments <- means |>
+  dplyr::filter(trat != 1) |>
+  left_join(
+    means |>
+      dplyr::filter(trat == 1) |>
+      dplyr::select(ensaio_id, sev_check = sev_max, prod_check = prod),
+    by = "ensaio_id"
+  ) |>
+  dplyr::mutate(
+    efficacy = pmin(pmax(1 - sev_max / sev_check, 0), 1),
+    gain = prod - prod_check
+  )
+
+checks <- means_all |>
+  filter(trat == 1) |>
+  transmute(ensaio_id, safra, S0 = sev_max)
+
+checks_ret <- filter(checks, ensaio_id %in% retained_ids)
+
+draw_slopes <- function(n) {
+  fe_draw <- MASS::mvrnorm(n, fixef(m), as.matrix(vcov(m)))
+  re_draw <- MASS::mvrnorm(n, c(0, 0), as.matrix(VarCorr(m)$ensaio_id))
+  fe_draw[, 2] + re_draw[, 2]
+}
+
+resample <- function(x, n) x[sample.int(length(x), n, replace = TRUE)]
+
+summ_ui <- function(x) {
+  c(median = median(x), lower = unname(quantile(x, 0.025)), upper = unname(quantile(x, 0.975)))
+}
+
+fmt_ui <- function(x) {
+  sprintf("%.2f (%.2f–%.2f)", median(x), quantile(x, 0.025), quantile(x, 0.975))
+}
+
+write_csv(treatments, "data/treatment_efficacy.csv")
+```
+
+# Yield-loss risk
+
+## Conditional risk
+
+Relative loss in a new field, L(S) = −100 x b x S / A, from 50,000 draws of fixed and random effects.
+
+```{r loss-risk}
+set.seed(2026)
+
+n_draws <- 50000
+fe_draws <- MASS::mvrnorm(n_draws, fixef(m), as.matrix(vcov(m)))
+re_draws <- MASS::mvrnorm(n_draws, c(0, 0), as.matrix(VarCorr(m)$ensaio_id))
+
+A <- fe_draws[, 1] + re_draws[, 1]
+b <- fe_draws[, 2] + re_draws[, 2]
+A_keep <- A > 50
+A <- A[A_keep]
+b <- b[A_keep]
+
+loss_thresholds <- c(5, 10, 15, 20, 30)
+
+loss_curve <- bind_rows(lapply(0:60, function(s) {
+  loss <- -100 * b * s / A
+  tibble(
+    sev_max = s,
+    median = median(loss),
+    q05 = unname(quantile(loss, 0.05)),
+    q25 = unname(quantile(loss, 0.25)),
+    q75 = unname(quantile(loss, 0.75)),
+    q95 = unname(quantile(loss, 0.95)),
+    threshold = loss_thresholds,
+    p_exceed = sapply(loss_thresholds, function(l) mean(loss > l))
+  )
+}))
+
+loss_limits <- loss_curve |>
+  group_by(threshold) |>
+  summarise(
+    sev_p50 = sev_max[p_exceed >= 0.5][1],
+    sev_p80 = sev_max[p_exceed >= 0.8][1]
+  )
+
+loss_checks <- tibble(
+  metric = c("p_slope_positive", paste0("trials_loss_gt10_at_sev", c(10, 20, 30))),
+  value = c(
+    mean(b > 0),
+    sapply(c(10, 20, 30), function(s) mean(-100 * trial_fits$slope * s / trial_fits$intercept > 10))
+  )
+)
+
+write_csv(loss_curve, "data/loss_risk_curve.csv")
+write_csv(loss_limits, "data/loss_risk_thresholds.csv")
+write_csv(loss_checks, "data/loss_risk_checks.csv")
+```
+
+## Unconditional risk
+
+Nested Monte Carlo: the outer loop (1,000 replicates) samples parameter uncertainty and resamples seasons and trials; the inner loop (5,000 fields) samples random effects and untreated severity. Severity comes from the untreated checks of all trials; retained trials and a beta fit are sensitivity scenarios.
+
+```{r unconditional-risk}
+boot_seasons <- function(df) {
+  by_season <- split(df$S0, df$safra)
+  picked <- by_season[sample(names(by_season), length(by_season), replace = TRUE)]
+  unlist(lapply(picked, function(x) resample(x, length(x))), use.names = FALSE)
+}
+
+beta_draw <- function(x, n) {
+  p <- pmin(pmax(x / 100, 1e-4), 1 - 1e-4)
+  k <- mean(p) * (1 - mean(p)) / var(p) - 1
+  if (!is.finite(k) || k <= 0) return(resample(x, n))
+  100 * rbeta(n, mean(p) * k, (1 - mean(p)) * k)
+}
+
+efficacy_by_trial <- split(treatments$efficacy, as.character(treatments$ensaio_id))
+scenarios <- c("All trials", "Retained trials", "All trials (beta)")
+seasons <- sort(unique(checks$safra))
+loss_grid <- 0:40
+cost_grid <- 0:80
+n_outer <- 1000
+n_inner <- 5000
+
+exc <- array(NA_real_, c(n_outer, length(loss_grid), 3), dimnames = list(NULL, loss_grid, scenarios))
+be <- array(NA_real_, c(n_outer, length(cost_grid), 3), dimnames = list(NULL, cost_grid, scenarios))
+exc_season <- array(
+  NA_real_, c(n_outer, length(loss_thresholds), length(seasons)),
+  dimnames = list(NULL, loss_thresholds, seasons)
+)
+
+set.seed(2060)
+
+for (r in seq_len(n_outer)) {
+  beta_r <- MASS::mvrnorm(1, fixef(m), as.matrix(vcov(m)))
+  u <- MASS::mvrnorm(n_inner, c(0, 0), as.matrix(VarCorr(m)$ensaio_id))
+  A_r <- beta_r[1] + u[, 1]
+  b_r <- beta_r[2] + u[, 2]
+  ok <- A_r > 50
+  A_r <- A_r[ok]
+  b_r <- b_r[ok]
+  n <- length(A_r)
+
+  s_all <- boot_seasons(checks)
+  C_r <- resample(
+    unlist(efficacy_by_trial[sample(names(efficacy_by_trial), replace = TRUE)], use.names = FALSE),
+    n
+  )
+  S <- list(resample(s_all, n), resample(boot_seasons(checks_ret), n), beta_draw(s_all, n))
+
+  for (j in 1:3) {
+    exc[r, , j] <- 1 - findInterval(loss_grid, sort(-100 * b_r * S[[j]] / A_r)) / n
+    be[r, , j] <- 1 - findInterval(cost_grid, sort(-b_r * C_r * S[[j]]), left.open = TRUE) / n
+  }
+
+  for (s in seasons) {
+    xs <- checks$S0[checks$safra == s]
+    loss_s <- sort(-100 * b_r * resample(resample(xs, length(xs)), n) / A_r)
+    exc_season[r, , s] <- 1 - findInterval(loss_thresholds, loss_s) / n
+  }
+}
+
+risk_curve <- bind_rows(lapply(scenarios, function(j) {
+  data.frame(scenario = j, loss = loss_grid, t(apply(exc[, , j], 2, summ_ui)), row.names = NULL)
+}))
+
+risk_table <- data.frame(
+  threshold = paste0("> ", loss_thresholds, "%"),
+  sapply(scenarios, function(j) sapply(as.character(loss_thresholds), function(l) fmt_ui(exc[, l, j]))),
+  sapply(seasons, function(s) sapply(as.character(loss_thresholds), function(l) fmt_ui(exc_season[, l, s]))),
+  check.names = FALSE,
+  row.names = NULL
+)
+
+pressure_table <- bind_rows(mutate(checks, safra = "Pooled"), checks) |>
+  group_by(safra) |>
+  summarise(
+    n_trials = n(),
+    mean = mean(S0),
+    median = median(S0),
+    q10 = unname(quantile(S0, 0.10)),
+    q90 = unname(quantile(S0, 0.90)),
+    .groups = "drop"
+  )
+
+write_csv(risk_curve, "data/unconditional_risk_curve.csv")
+write_csv(risk_table, "data/unconditional_risk_table.csv")
+write_csv(pressure_table, "data/disease_pressure_checks.csv")
+```
+
+## Figure 2
+
+Conditional loss (A, B), absolute loss by attainable yield (C), and unconditional risk (D).
+
+```{r fig2}
+loss_band <- distinct(loss_curve, sev_max, median, q05, q25, q75, q95)
+
+absolute_loss <- expand_grid(
+  sev = seq(0, 60, length.out = 200),
+  yld = seq(200, 500, length.out = 200)
+) |>
+  mutate(loss = -fe[2] / fe[1] * sev * yld)
+
+p2a <- ggplot(loss_band, aes(sev_max)) +
+  geom_ribbon(aes(ymin = q05, ymax = q95), fill = "#3B6E9C", alpha = 0.15) +
+  geom_ribbon(aes(ymin = q25, ymax = q75), fill = "#3B6E9C", alpha = 0.3) +
+  geom_line(aes(y = median), linewidth = 1) +
+  geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey50") +
+  labs(x = lab_sev, y = "Predicted yield loss in a new field (%)", tag = "A") +
+  theme_paper()
+
+p2b <- ggplot(
+  loss_curve,
+  aes(sev_max, 100 * p_exceed, colour = factor(paste0("> ", threshold, "%"), levels = names(col_loss)))
+) +
+  geom_hline(yintercept = c(50, 80), linewidth = 0.3, linetype = 2, colour = "grey60") +
+  geom_line(linewidth = 0.9) +
+  scale_colour_manual(values = col_loss, name = "Yield loss") +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = lab_sev, y = "Probability of exceeding the loss (%)", tag = "B") +
+  theme_paper()
+
+p2c <- ggplot(absolute_loss, aes(sev, yld, fill = loss)) +
+  geom_raster() +
+  scale_x_continuous(breaks = seq(0, 60, 5)) +
+  scale_y_continuous(breaks = seq(200, 500, 50)) +
+  scale_fill_stepsn(
+    colours = c("#3B6E9C", "#F1E4C8", "#D8B07A", "#A86F3A", "#5E3A1E", "#B5452F"),
+    breaks = seq(0, 200, 20),
+    limits = c(0, 200),
+    guide = guide_colorbar(barwidth = 0.3, barheight = 12)
+  ) +
+  labs(x = lab_sev, y = lab_att, fill = lab_abs, tag = "C") +
+  theme_paper()
+
+p2d <- ggplot(filter(risk_curve, scenario == "All trials"), aes(loss, 100 * median)) +
+  geom_hline(yintercept = c(50, 80), linewidth = 0.3, linetype = 2, colour = "grey60") +
+  geom_ribbon(aes(ymin = 100 * lower, ymax = 100 * upper), fill = "#3B6E9C", alpha = 0.2) +
+  geom_line(linewidth = 1) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = "Yield loss threshold (%)", y = "Probability of exceeding the loss (%)", tag = "D") +
+  theme_paper()
+
+fig2 <- (p2a | p2b) / (p2c | p2d)
+
+ggsave("fig/fig2_loss_risk.png", fig2, width = 12,
+       height = 9, dpi = 600, device = ragg::agg_png, bg = "white")
+
+fig2
+```
+
+# Fungicide profitability
+
+## Break-even
+
+Yield gain in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
+
+```{r break-even}
+set.seed(2026)
+
+n_be <- 50000
+b_be <- draw_slopes(n_be)
+C_be <- sample(treatments$efficacy, n_be, replace = TRUE)
+sev_grid <- seq(0, 60, by = 0.5)
+
+G <- outer(-b_be * C_be, sev_grid)
+P <- vapply(cost_grid, function(k) colMeans(G >= k), numeric(length(sev_grid)))
+
+break_even <- expand.grid(sev_check = sev_grid, cost = cost_grid)
+break_even$p <- as.vector(P)
+
+gain_summary <- tibble(
+  sev_check = sev_grid,
+  median = apply(G, 2, median),
+  q10 = apply(G, 2, quantile, probs = 0.10),
+  q90 = apply(G, 2, quantile, probs = 0.90)
+)
+
+set.seed(2027)
+idx <- sample(n_be, 3000)
+gain_sim <- tibble(sev_check = runif(3000, 0, 60)) |>
+  mutate(gain = -b_be[idx] * C_be[idx] * sev_check)
+
+be_thresholds <- break_even |>
+  filter(cost %in% c(10, 20, 30, 40)) |>
+  group_by(cost) |>
+  summarise(sev_p50 = sev_check[p >= 0.5][1], sev_p80 = sev_check[p >= 0.8][1])
+
+be_unconditional <- tibble(
+  cost = c(10, 20, 30, 40),
+  p_break_even = sapply(as.character(cost), function(k) fmt_ui(be[, k, "All trials"]))
+)
+
+gain_by_class <- treatments |>
+  mutate(class = cut(sev_check, c(5, 15, 25, 35, 60), include.lowest = TRUE)) |>
+  group_by(class) |>
+  summarise(
+    n = n(),
+    median_gain = median(gain),
+    p_gain_20 = mean(gain >= 20),
+    p_gain_30 = mean(gain >= 30),
+    n_negative = sum(gain < 0)
+  )
+
+write_csv(left_join(break_even, gain_summary, by = "sev_check"), "data/break_even_probabilities.csv")
+write_csv(be_thresholds, "data/break_even_thresholds.csv")
+write_csv(be_unconditional, "data/break_even_unconditional.csv")
+write_csv(gain_by_class, "data/gain_by_severity_class.csv")
+```
+
+## Fraction of gain explained by severity reduction
+
+Predicted gain from the damage slope (fixed or trial-specific) times the severity reduction, and a mixed model of observed gain on severity reduction.
+
+```{r gain-fraction}
+gain_fraction <- treatments |>
+  mutate(
+    reduction = sev_check - sev_max,
+    slope_blup = trial_fits$slope[match(as.character(ensaio_id), trial_fits$ensaio_id)],
+    pred_fixed = -fe[2] * reduction,
+    pred_blup = -slope_blup * reduction
+  )
+
+gain_fraction_summary <- gain_fraction |>
+  summarise(
+    mean_observed = mean(gain),
+    mean_pred_fixed = mean(pred_fixed),
+    mean_pred_blup = mean(pred_blup),
+    fraction_fixed = sum(pred_fixed) / sum(gain),
+    fraction_blup = sum(pred_blup) / sum(gain)
+  )
+
+m_gain <- lmer(gain ~ reduction + (1 + reduction | ensaio_id), data = gain_fraction, control = ctrl)
+
+gain_model <- as_tibble(summary(m_gain)$coefficients, rownames = "term")
+
+write_csv(gain_fraction, "data/gain_fraction_treatments.csv")
+write_csv(gain_fraction_summary, "data/gain_fraction_summary.csv")
+write_csv(gain_model, "data/gain_model_coefficients.csv")
+```
+
+## Figure 3
+
+Simulated and observed yield gain (A) and break-even probability (B).
+
+```{r fig3}
+p3a <- ggplot() +
+  geom_hline(yintercept = 0, linetype = 2, linewidth = 0.3, colour = "grey60") +
+  geom_point(data = gain_sim, aes(sev_check, gain), colour = "#7FA7C9", size = 2, alpha = 0.12) +
+  geom_point(
+    data = treatments, aes(sev_check, gain),
+    position = position_jitter(width = 0.25, height = 0, seed = 456),
+    shape = 21, fill = "grey75", colour = "grey25", stroke = 0.25, size = 2, alpha = 0.65
+  ) +
+  geom_ribbon(data = gain_summary, aes(sev_check, ymin = q10, ymax = q90), fill = "#3B6E9C", alpha = 0.16) +
+  geom_line(data = gain_summary, aes(sev_check, median), colour = "#3B6E9C", linewidth = 1) +
+  scale_x_continuous(breaks = seq(0, 60, 10), limits = c(0, 60), expand = expansion(mult = c(0.01, 0.02))) +
+  labs(x = lab_sev0, y = lab_gain, tag = "A") +
+  theme_paper()
+
+p3b <- ggplot(break_even, aes(sev_check, cost, fill = p)) +
+  geom_raster(interpolate = TRUE) +
+  geom_contour(aes(z = p), breaks = c(0.5, 0.8), colour = "white", linewidth = 0.55) +
+  scale_fill_gradientn(
+    colours = c("#5E3A1E", "#A86F3A", "#D8B07A", "#F1E4C8", "#7FA7C9", "#3B6E9C"),
+    values = scales::rescale(c(0, 0.2, 0.4, 0.5, 0.75, 1)),
+    limits = c(0, 1),
+    breaks = c(0, 0.25, 0.5, 0.75, 1),
+    labels = c("0%", "25%", "50%", "75%", "100%"),
+    name = "P(gain ≥ cost)",
+    guide = guide_colorbar(barwidth = 0.35, barheight = 7)
+  ) +
+  scale_x_continuous(breaks = seq(0, 60, 10), expand = c(0, 0)) +
+  scale_y_continuous(breaks = seq(0, 80, 10), expand = c(0, 0)) +
+  labs(x = lab_sev0, y = lab_cost, tag = "B") +
+  theme_paper()
+
+fig3 <- p3a + p3b
+
+ggsave("fig/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
+
+fig3
+```
+
+# Value of severity information
+
+Risk-neutral expected value of perfect information (EVPI) about untreated severity. Severity comes from the untreated checks of all trials; retained trials are compared as a sensitivity analysis. The EVPI is an upper bound for any forecasting or monitoring system.
+
+```{r voi}
+set.seed(2030)
+
+unit_gain <- mean(-draw_slopes(50000) * sample(treatments$efficacy, 50000, replace = TRUE))
+
+evpi_curve <- function(sev, g, costs) {
+  tibble(
+    cost = costs,
+    with_info = sapply(costs, function(k) mean(pmax(g * sev - k, 0))),
+    without_info = pmax(g * mean(sev) - costs, 0),
+    evpi = with_info - without_info
+  )
+}
+
+voi_curve <- evpi_curve(checks$S0, unit_gain, cost_grid)
+
+voi_prior <- bind_rows(
+  "All trials" = evpi_curve(checks$S0, unit_gain, cost_grid),
+  "Retained trials" = evpi_curve(checks_ret$S0, unit_gain, cost_grid),
+  .id = "prior"
+) |>
+  group_by(prior) |>
+  summarise(max_evpi = max(evpi), cost_at_max = cost[which.max(evpi)]) |>
+  mutate(
+    n_trials = c(nrow(checks), nrow(checks_ret)),
+    mean_severity = c(mean(checks$S0), mean(checks_ret$S0))
+  )
+
+slope_se <- sqrt(as.matrix(vcov(m))[2, 2])
+
+slope_reference <- tibble(
+  scenario = factor(names(col_slope), levels = names(col_slope)),
+  slope = fe[2] + c(1.96, 0, -1.96) * slope_se
+)
+
+voi_slope <- bind_rows(lapply(seq_len(nrow(slope_reference)), function(i) {
+  evpi_curve(checks$S0, -slope_reference$slope[i] * mean(treatments$efficacy), cost_grid) |>
+    mutate(scenario = slope_reference$scenario[i])
+}))
+
+voi_slope_summary <- voi_slope |>
+  group_by(scenario) |>
+  summarise(max_evpi = max(evpi), cost_at_max = cost[which.max(evpi)])
+
+ref_cost <- voi_curve$cost[which.max(voi_curve$evpi)]
+
+set.seed(124)
+
+n_info <- 50000
+realized <- tibble(
+  slope = draw_slopes(n_info),
+  severity = resample(checks$S0, n_info),
+  eff = resample(treatments$efficacy, n_info)
+) |>
+  mutate(gain = -slope * eff * severity)
+
+g_info <- mean(-realized$slope * realized$eff)
+apply_without <- mean(realized$gain) >= ref_cost
+
+realized <- realized |>
+  mutate(
+    return_with = if_else(g_info * severity >= ref_cost, gain - ref_cost, 0),
+    return_without = if (apply_without) gain - ref_cost else 0,
+    value = return_with - return_without
+  )
+
+nonzero <- filter(realized, abs(value) > 1e-10)
+
+realized_summary <- realized |>
+  summarise(
+    reference_cost = ref_cost,
+    max_evpi = max(voi_curve$evpi),
+    decision_without_info = if_else(apply_without, "apply", "do not apply"),
+    mean = mean(value),
+    p_zero = mean(abs(value) <= 1e-10),
+    p_negative = mean(value < -1e-10),
+    p_positive = mean(value > 1e-10),
+    median_nonzero = median(nonzero$value),
+    min_value = min(value),
+    max_value = max(value)
+  )
+
+write_csv(voi_curve, "data/voi_curve.csv")
+write_csv(voi_prior, "data/voi_prior_comparison.csv")
+write_csv(voi_slope, "data/voi_slope_scenarios.csv")
+write_csv(voi_slope_summary, "data/voi_slope_summary.csv")
+write_csv(realized_summary, "data/voi_realized_summary.csv")
+```
+
+## Figure 4
+
+Expected net return with and without severity information, with the realized-value histogram (A); EVPI under the slope scenarios (B); and uncertainty in the population-level slope (C).
+
+```{r fig4}
+inset_limits <- quantile(nonzero$value, c(0.01, 0.99))
+
+p4_inset <- ggplot(
+  filter(nonzero, value >= inset_limits[1], value <= inset_limits[2]),
+  aes(value)
+) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "#B8CEE1", colour = "white", linewidth = 0.2) +
+  geom_vline(xintercept = 0, colour = "grey45", linewidth = 0.35, linetype = 2) +
+  geom_vline(xintercept = realized_summary$median_nonzero, linewidth = 0.8) +
+  labs(
+    x = lab_real,
+    y = "Density",
+    subtitle = sprintf(
+      "P(= 0) = %.1f%%   P(< 0) = %.1f%%\nNo information: %s",
+      100 * realized_summary$p_zero,
+      100 * realized_summary$p_negative,
+      realized_summary$decision_without_info
+    )
+  ) +
+  theme_paper(base_size = 8) +
+  theme(
+    axis.title = element_text(size = 7.5),
+    axis.text = element_text(size = 7),
+    axis.ticks = element_line(linewidth = 0.25),
+    plot.subtitle = element_text(size = 6.5, colour = "grey20", hjust = 0, margin = margin(0, 0, 3, 0)),
+    plot.title.position = "plot",
+    plot.background = element_rect(fill = "white", colour = "grey65", linewidth = 0.35),
+    plot.margin = margin(5, 5, 4, 5)
+  )
+
+p4a <- ggplot(voi_curve, aes(cost)) +
+  geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey70") +
+  geom_ribbon(aes(ymin = without_info, ymax = with_info), fill = "#A9C3DA", alpha = 0.45) +
+  geom_line(aes(y = with_info), linewidth = 1.15) +
+  geom_line(aes(y = without_info), linewidth = 1.15, linetype = 2) +
+  geom_vline(xintercept = ref_cost, linewidth = 0.45, linetype = 3, colour = "grey45") +
+  scale_x_continuous(breaks = seq(0, 80, 20), limits = c(0, 80), expand = expansion(mult = c(0.01, 0.02))) +
+  scale_y_continuous(expand = expansion(mult = c(0.02, 0.06))) +
+  labs(x = lab_cost, y = lab_return, tag = "A") +
+  theme_paper()
+
+p4a <- p4a + inset_element(p4_inset, left = 0.50, bottom = 0.50, right = 0.97, top = 0.97, align_to = "panel")
+
+p4b <- ggplot(voi_slope, aes(cost, evpi, colour = scenario, linewidth = scenario)) +
+  geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey70") +
+  geom_line() +
+  scale_colour_manual(values = col_slope, name = NULL) +
+  scale_linewidth_manual(
+    values = c("Weaker damage" = 0.85, "Point estimate" = 1.25, "Stronger damage" = 0.85),
+    guide = "none"
+  ) +
+  scale_x_continuous(breaks = seq(0, 80, 20), limits = c(0, 80), expand = expansion(mult = c(0.01, 0.02))) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.06))) +
+  labs(x = lab_cost, y = lab_evpi, tag = "B") +
+  theme_paper() +
+  theme(legend.position = "top", legend.text = element_text(size = 7.5))
+
+set.seed(126)
+slope_draws <- tibble(slope = MASS::mvrnorm(50000, fixef(m), as.matrix(vcov(m)))[, 2])
+
+p4c <- ggplot(slope_draws, aes(slope)) +
+  geom_density(fill = "white", linewidth = 0.85, adjust = 1.1) +
+  geom_vline(data = slope_reference, aes(xintercept = slope, colour = scenario), linewidth = 1, linetype = 2) +
+  geom_point(
+    data = slope_reference, aes(slope, 0, fill = scenario),
+    shape = 21, colour = "white", stroke = 0.45, size = 3.1
+  ) +
+  scale_colour_manual(values = col_slope, guide = "none") +
+  scale_fill_manual(values = col_slope, guide = "none") +
+  scale_x_continuous(expand = expansion(mult = 0.04)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+  labs(x = lab_slope, y = "Density", tag = "C") +
+  theme_paper()
+
+fig4 <- (p4a | (p4b / p4c)) + plot_layout(widths = c(1.8, 1))
+
+ggsave("fig/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
+
+fig4
+```
+
+# Global sensitivity of net return
+
+Net return R = −b C S0 − K. Inputs are sampled independently; cost is uniform between 0 and 80 @ ha⁻¹. PRCC uses 50,000 samples; Sobol indices use pick-freeze estimators with two matrices of 50,000 samples.
+
+```{r gsa}
+gsa_inputs <- c(
+  damage = "Damage slope",
+  severity = "Untreated severity",
+  efficacy = "Fungicide efficacy",
+  cost = "Program cost"
+)
+
+set.seed(2040)
+
+n_prcc <- 50000
+gsa_sample <- tibble(
+  damage = resample(-b_be, n_prcc),
+  severity = resample(checks$S0, n_prcc),
+  efficacy = resample(treatments$efficacy, n_prcc),
+  cost = runif(n_prcc, 0, 80)
+) |>
+  mutate(net_return = damage * efficacy * severity - cost)
+
+ranks <- mutate(gsa_sample, across(everything(), rank))
+
+prcc <- function(var) {
+  others <- setdiff(names(gsa_inputs), var)
+  cor(
+    resid(lm(reformulate(others, var), data = ranks)),
+    resid(lm(reformulate(others, "net_return"), data = ranks))
+  )
+}
+
+prcc_se <- 1 / sqrt(n_prcc - (length(gsa_inputs) - 1) - 3)
+
+prcc_table <- tibble(input = names(gsa_inputs), label = unname(gsa_inputs)) |>
+  mutate(
+    prcc = sapply(input, prcc),
+    lower = tanh(atanh(prcc) - 1.96 * prcc_se),
+    upper = tanh(atanh(prcc) + 1.96 * prcc_se)
+  ) |>
+  arrange(desc(abs(prcc)))
+
+set.seed(2050)
+
+n_sobol <- 50000
+
+to_inputs <- function(U) {
+  tibble(
+    damage = quantile(-b_be, U[, 1], type = 8, names = FALSE),
+    severity = quantile(checks$S0, U[, 2], type = 8, names = FALSE),
+    efficacy = quantile(treatments$efficacy, U[, 3], type = 8, names = FALSE),
+    cost = qunif(U[, 4], 0, 80)
+  )
+}
+
+net_return <- function(x) x$damage * x$efficacy * x$severity - x$cost
+
+XA <- to_inputs(matrix(runif(n_sobol * 4), ncol = 4))
+XB <- to_inputs(matrix(runif(n_sobol * 4), ncol = 4))
+yA <- net_return(XA)
+yB <- net_return(XB)
+var_y <- var(c(yA, yB))
+
+sobol_table <- bind_rows(lapply(seq_along(gsa_inputs), function(j) {
+  XAB <- XA
+  XAB[[j]] <- XB[[j]]
+  yAB <- net_return(XAB)
+  tibble(
+    input = names(gsa_inputs)[j],
+    label = unname(gsa_inputs[j]),
+    first_order = 1 - mean((yB - yAB)^2) / (2 * var_y),
+    total_order = mean((yA - yAB)^2) / (2 * var_y)
+  )
+})) |>
+  mutate(interaction = total_order - first_order) |>
+  arrange(desc(total_order))
+
+write_csv(prcc_table, "data/gsa_prcc.csv")
+write_csv(sobol_table, "data/gsa_sobol.csv")
+```
+
+## Figure 5
+
+Partial rank correlation coefficients (A) and Sobol first- and total-order indices (B).
+
+```{r fig5}
+p5a <- ggplot(
+  mutate(prcc_table, label = factor(label, levels = rev(label))),
+  aes(prcc, label, colour = prcc > 0)
+) +
+  geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey60") +
+  geom_errorbar(aes(xmin = lower, xmax = upper), width = 0.16, linewidth = 0.5) +
+  geom_point(size = 2.5) +
+  scale_colour_manual(values = c(`TRUE` = "#B5452F", `FALSE` = "#3B6E9C"), guide = "none") +
+  coord_cartesian(xlim = c(-1, 1)) +
+  labs(x = "Partial rank correlation coefficient", y = NULL, tag = "A") +
+  theme_paper()
+
+sobol_long <- sobol_table |>
+  dplyr::select(label, first_order, total_order) |>
+  pivot_longer(c(first_order, total_order), names_to = "index", values_to = "value") |>
+  dplyr::mutate(
+    index = factor(
+      recode(index, first_order = "First order", total_order = "Total order"),
+      levels = c("Total order", "First order")
+    ),
+    label = factor(label, levels = rev(sobol_table$label))
+  )
+
+p5b <- ggplot(sobol_long, aes(value, label, fill = index)) +
+  geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey60") +
+  geom_col(position = position_dodge(width = 0.72), width = 0.62) +
+  scale_fill_manual(values = c("First order" = "#7FA7C9", "Total order" = "#3B6E9C"), name = NULL) +
+  guides(fill = guide_legend(reverse = TRUE)) +
+  labs(x = "Sobol sensitivity index", y = NULL, tag = "B") +
+  theme_paper() +
+  theme(legend.position = "top")
+
+fig5 <- p5a + p5b
+
+ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 600, device = ragg::agg_png, bg = "white")
+
+fig5
+```
+# Heterogeneity
+```{r}
+damage_coef
+```
+
+```{r}
+VarCorr(m)
+```
+
+```{r}
+range(trial_fits$slope)
+```
+
+```{r}
+sum(trial_fits$slope > 0)
+```
+
+```{r}
+loss_checks
+```
+```{r}
+loss_curve |> filter(threshold == 10, sev_max %in% c(10, 20, 30))
+```
+
+```{r}
+gain_fraction_summary
+```
+
+```{r}
+voi_prior
+```
+
+```{r}
+sd(checks$S0)
+sd(checks_ret$S0)
+```
+```{r}
+gain_model
+```
+
+```{r}
+gain_by_class
+```
+```{r}
+cor(treatments$efficacy, treatments$sev_check, method = "spearman")
+```
+

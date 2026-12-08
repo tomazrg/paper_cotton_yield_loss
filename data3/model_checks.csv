@@ -1,0 +1,5 @@
+check,value
+"Shapiro-Wilk p, scaled residuals",1.2239718442435678e-9
+"Shapiro-Wilk p, random intercepts",0.5160133325799134
+"Shapiro-Wilk p, random slopes",0.5382093292447999
+"Spearman rho, |residual| vs fitted",0.11997457582848574
