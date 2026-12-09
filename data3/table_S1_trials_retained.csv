@@ -1,0 +1,54 @@
+ensaio_id,Season,State,Municipality,Institution,Severity in check (%),Severity range (p.p.),Retained
+2022-23_BA_Luís Eduardo Magalhães_Círculo Verde Pesquisas_MCH,2022/23,BA,Luís Eduardo Magalhães,Círculo Verde Pesquisas,3.6,1.4,No
+2022-23_BA_Luís Eduardo Magalhães_Embrapa Algodão (FBA)_MCH,2022/23,BA,Luís Eduardo Magalhães,Embrapa Algodão (FBA),11.8,7.7,Yes
+2022-23_BA_São Desidério_IDE_MCH,2022/23,BA,São Desidério,IDE,52.7,1.2,No
+2022-23_GO_Formosa_Staphyt_MCH,2022/23,GO,Formosa,Staphyt,27.4,9,Yes
+2022-23_MS_Chapadão do Sul_Desafios Agro_MCH,2022/23,MS,Chapadão do Sul,Desafios Agro,0,0,No
+2022-23_MT_Campo Novo do Parecis_Agrodinâmica_MCH,2022/23,MT,Campo Novo do Parecis,Agrodinâmica,14.4,4.7,No
+2022-23_MT_Campo Verde_Assist_MCH,2022/23,MT,Campo Verde,Assist,22.2,7.3,Yes
+2022-23_MT_Primavera do Leste_Ceres Consultoria_MCH,2022/23,MT,Primavera do Leste,Ceres Consultoria,6.7,2.8,No
+2022-23_MT_Primavera do Leste_IMAmt_MCH,2022/23,MT,Primavera do Leste,IMAmt,12,7.1,Yes
+2022-23_MT_Querência_Rural Técnica_MCH,2022/23,MT,Querência,Rural Técnica,10.6,7.6,Yes
+2022-23_MT_Sapezal_Fundação MT_MCH,2022/23,MT,Sapezal,Fundação MT,4,2,No
+2022-23_MT_Sorriso_Embrapa Algodão (MT)_MCH,2022/23,MT,Sorriso,Embrapa Algodão (MT),24,3.8,No
+2023-24_BA_Luís Eduardo Magalhães_Círculo Verde Pesquisas_MCH,2023/24,BA,Luís Eduardo Magalhães,Círculo Verde Pesquisas,14.4,5.3,Yes
+2023-24_BA_Luís Eduardo Magalhães_Embrapa Algodão (FBA)_MCH,2023/24,BA,Luís Eduardo Magalhães,Embrapa Algodão (FBA),21.2,15.6,Yes
+2023-24_BA_São Desidério_IDE_MCH,2023/24,BA,São Desidério,IDE,1.4,0.6,No
+2023-24_GO_Formosa_Staphyt_MCH,2023/24,GO,Formosa,Staphyt,29.5,17.1,Yes
+2023-24_MS_Chapadão do Sul_Desafios Agro_MCH,2023/24,MS,Chapadão do Sul,Desafios Agro,17.5,13.4,Yes
+2023-24_MS_Chapadão do Sul_Fundação Chapadão_MCH,2023/24,MS,Chapadão do Sul,Fundação Chapadão,5.2,2.1,No
+2023-24_MT_Campo Novo do Parecis_Agrodinâmica_MCH,2023/24,MT,Campo Novo do Parecis,Agrodinâmica,42.9,25.6,Yes
+2023-24_MT_Campo Verde_Assist_MCH,2023/24,MT,Campo Verde,Assist,22.6,9.2,Yes
+2023-24_MT_Primavera do Leste_Ceres Consultoria_MCH,2023/24,MT,Primavera do Leste,Ceres Consultoria,33.2,2.7,No
+2023-24_MT_Primavera do Leste_IMAmt_MCH,2023/24,MT,Primavera do Leste,IMAmt,33.4,10.6,Yes
+2023-24_MT_Querência_Rural Técnica_MCH,2023/24,MT,Querência,Rural Técnica,53.1,16,Yes
+2023-24_MT_Sapezal_Fundação MT_MCH,2023/24,MT,Sapezal,Fundação MT,25.1,8.2,Yes
+2023-24_MT_Sorriso_Embrapa Algodão (MT)_MCH,2023/24,MT,Sorriso,Embrapa Algodão (MT),32.8,14.6,Yes
+2024-25_BA_Correntina_Solo & Planta Consultoria_MCH,2024/25,BA,Correntina,Solo & Planta Consultoria,10.2,5,Yes
+2024-25_BA_Luís Eduardo Magalhães_Círculo Verde Pesquisas_MCH,2024/25,BA,Luís Eduardo Magalhães,Círculo Verde Pesquisas,16.4,6.6,Yes
+2024-25_BA_Luís Eduardo Magalhães_Embrapa Algodão (FBA)_MCH,2024/25,BA,Luís Eduardo Magalhães,Embrapa Algodão (FBA),46.2,12.5,Yes
+2024-25_GO_Formosa_Staphyt_MCH,2024/25,GO,Formosa,Staphyt,24.5,17,Yes
+2024-25_MS_Bandeirantes_Desafios Agro_MCH,2024/25,MS,Bandeirantes,Desafios Agro,42.5,34.2,Yes
+2024-25_MS_Chapadão do Sul_Fundação Chapadão_MCH,2024/25,MS,Chapadão do Sul,Fundação Chapadão,6.7,3.5,No
+2024-25_MT_Campo Novo do Parecis_Agrodinâmica_MCH,2024/25,MT,Campo Novo do Parecis,Agrodinâmica,37.2,21.5,Yes
+2024-25_MT_Campo Verde_Assist_MCH,2024/25,MT,Campo Verde,Assist,30.9,2.6,No
+2024-25_MT_Primavera do Leste_Ceres Consultoria_MCH,2024/25,MT,Primavera do Leste,Ceres Consultoria,21.8,10.5,Yes
+2024-25_MT_Sapezal_Fundação MT_MCH,2024/25,MT,Sapezal,Fundação MT,26.4,11.6,Yes
+2024-25_MT_Sapezal_IMAmt_MCH,2024/25,MT,Sapezal,IMAmt,41.6,18.4,Yes
+2024-25_MT_Sinop_EPR Consultoria & Pesquisa_MCH,2024/25,MT,Sinop,EPR Consultoria & Pesquisa,9.3,5.6,Yes
+2025-26_BA_Correntina_Solo & Planta Consultoria_MCH,2025/26,BA,Correntina,Solo & Planta Consultoria,40.5,22.8,Yes
+2025-26_BA_Luís Eduardo Magalhães_Círculo Verde Pesquisas_MCH,2025/26,BA,Luís Eduardo Magalhães,Círculo Verde Pesquisas,31.2,19.8,Yes
+2025-26_BA_Luís Eduardo Magalhães_Embrapa Algodão (FBA)_MCH,2025/26,BA,Luís Eduardo Magalhães,Embrapa Algodão (FBA),6.8,2.2,No
+2025-26_BA_São Desidério_IDE_MCH,2025/26,BA,São Desidério,IDE,18.1,12.8,Yes
+2025-26_GO_Cristalina_Verde Agro Pesquisa_MCH,2025/26,GO,Cristalina,Verde Agro Pesquisa,14,12,Yes
+2025-26_MS_Bandeirantes_Desafios Agro_MCH,2025/26,MS,Bandeirantes,Desafios Agro,23.8,21.8,Yes
+2025-26_MS_Chapadão do Sul_Fundação Chapadão_MCH,2025/26,MS,Chapadão do Sul,Fundação Chapadão,0.7,0.4,No
+2025-26_MT_Campo Novo do Parecis_Agrodinâmica_MCH,2025/26,MT,Campo Novo do Parecis,Agrodinâmica,11.3,8.2,Yes
+2025-26_MT_Campo Verde_Assist_MCH,2025/26,MT,Campo Verde,Assist,8.2,5.9,Yes
+2025-26_MT_Primavera do Leste_Ceres Consultoria_MCH,2025/26,MT,Primavera do Leste,Ceres Consultoria,15.1,8.6,Yes
+2025-26_MT_Querência_Rural Técnica_MCH,2025/26,MT,Querência,Rural Técnica,37.5,20,Yes
+2025-26_MT_Sapezal_Fundação MT_MCH,2025/26,MT,Sapezal,Fundação MT,49,10.5,Yes
+2025-26_MT_Sapezal_IMAmt_MCH,2025/26,MT,Sapezal,IMAmt,58.3,27.2,Yes
+2025-26_MT_Sinop_EPR Consultoria & Pesquisa_MCH,2025/26,MT,Sinop,EPR Consultoria & Pesquisa,29.5,21.7,Yes
+2025-26_MT_Sorriso_Embrapa Algodão (MT)_MCH,2025/26,MT,Sorriso,Embrapa Algodão (MT),38.5,7.8,Yes
+2025-26_MT_Sorriso_Proteplan_MCH,2025/26,MT,Sorriso,Proteplan,23.5,19,Yes

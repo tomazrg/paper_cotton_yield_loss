@@ -84,7 +84,7 @@ kg_per_arroba <- 15
 
 plots <- read_csv("mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE) |>
   filter(!is.na(prod), !is.na(sev_max)) |>
-  mutate(prod = prod * kg_per_arroba)
+  dplyr::mutate(prod = prod * kg_per_arroba)
 
 means_all <- plots |>
   group_by(ensaio_id, safra, trat) |>
@@ -156,6 +156,41 @@ write_csv(descriptive, "data3/descriptive_statistics.csv")
 write_csv(scale_check, "data3/severity_scale_check.csv")
 write_csv(above_limit, "data3/severity_above_scale_limit.csv")
 ```
+
+```{r}
+trial_info <- read_csv("Ensaios_por_local_safra_cultivar.csv", show_col_types = FALSE) |>
+  mutate(season = gsub("/", "-", season)) |>
+  distinct(season, uf, municipio, empresa, .keep_all = TRUE)
+
+trial_table <- trial_selection |>
+  mutate(ensaio_id = as.character(ensaio_id)) |>
+  tidyr::separate(
+    ensaio_id, c("season", "uf", "municipio", "empresa", "code"),
+    sep = "_", extra = "merge", fill = "right", remove = FALSE
+  ) |>
+  left_join(trial_info, by = c("season", "uf", "municipio", "empresa")) |>
+  transmute(
+    ensaio_id,
+    Season = gsub("-", "/", safra),
+    State = uf,
+    Municipality = municipio,
+    Institution = empresa,
+    Cultivar = cultivar_base,
+    `Severity in check (%)` = round(sev_check, 1),
+    `Severity range (p.p.)` = round(amplitude, 1),
+    Retained = if_else(retained, "Yes", "No")
+  ) |>
+  arrange(Season, State, Municipality)
+
+write_csv(trial_table, "data3/table_S1_trials_retained.csv")
+
+nrow(trial_table)                 # deve dar 53
+count(trial_table, Retained)      # deve dar 39 Yes e 14 No
+count(trial_table, Season, Retained)
+```
+
+
+
 # Damage model
 
 Linear mixed model with random intercepts and slopes for trials, fitted to treatment means (primary) and to plot data with and without a block effect (robustness). Relative damage and its standard error are obtained by the delta method.
@@ -236,6 +271,15 @@ relative_summary <- bind_rows(mutate(means, safra = "Pooled"), means) |>
 write_csv(damage_coef, "data3/damage_coefficients.csv")
 write_csv(trial_fits, "data3/damage_trial_fits.csv")
 write_csv(relative_summary, "data3/relative_yield_summary.csv")
+```
+
+```{r}
+sum(means$relative_yield > 100)   # número excluído
+sum(means$relative_yield <= 100)  # número usado
+```
+```{r}
+attr(VarCorr(m)$ensaio_id, "correlation")[1, 2]   # r
+range(trial_fits$slope)                           # faixa dos slopes (use o módulo)
 ```
 
 ## Figure 1
@@ -1078,6 +1122,14 @@ ggsave("fig3/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi =
 
 fig5
 ```
+```{r}
+sobol_table |> mutate(across(where(is.numeric), \(x) round(x, 2)))
+```
+
+```{r}
+sum(sobol_table$first_order)
+```
+
 ## Model checks
 
 Assumptions of the primary model (treatment means): residual and random-effect normality, homoscedasticity, and linearity. Linearity is tested by adding a quadratic term to the fixed effects (likelihood-ratio test on ML fits). Season, state (UF) and cultivar, parsed from the trial identifier and the trial table, are tested as moderators of the slope by their interaction with severity; trials are the unit of replication, so levels with fewer than three trials are dropped from these tests.
