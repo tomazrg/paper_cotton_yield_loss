@@ -158,24 +158,18 @@ write_csv(above_limit, "data3/severity_above_scale_limit.csv")
 ```
 
 ```{r}
-trial_info <- read_csv("Ensaios_por_local_safra_cultivar.csv", show_col_types = FALSE) |>
-  mutate(season = gsub("/", "-", season)) |>
-  distinct(season, uf, municipio, empresa, .keep_all = TRUE)
-
 trial_table <- trial_selection |>
   mutate(ensaio_id = as.character(ensaio_id)) |>
   tidyr::separate(
     ensaio_id, c("season", "uf", "municipio", "empresa", "code"),
     sep = "_", extra = "merge", fill = "right", remove = FALSE
   ) |>
-  left_join(trial_info, by = c("season", "uf", "municipio", "empresa")) |>
   transmute(
     ensaio_id,
     Season = gsub("-", "/", safra),
     State = uf,
     Municipality = municipio,
     Institution = empresa,
-    Cultivar = cultivar_base,
     `Severity in check (%)` = round(sev_check, 1),
     `Severity range (p.p.)` = round(amplitude, 1),
     Retained = if_else(retained, "Yes", "No")
@@ -184,9 +178,12 @@ trial_table <- trial_selection |>
 
 write_csv(trial_table, "data3/table_S1_trials_retained.csv")
 
-nrow(trial_table)                 # deve dar 53
-count(trial_table, Retained)      # deve dar 39 Yes e 14 No
+nrow(trial_table)                     # deve dar 53
+count(trial_table, Retained)          # deve dar 39 Yes e 14 No
 count(trial_table, Season, Retained)
+
+trial_table |> 
+  filter(Retained == "No")
 ```
 
 
@@ -384,7 +381,7 @@ fig1 <- ((p1a / p1b) | (p1c / p1d)) +
   plot_layout(guides = "collect") &
   theme(legend.position = "bottom")
 
-ggsave("fig3/fig1_damage.png", fig1, width = 12, height = 8, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/fig1_damage.png", fig1, width = 12, height = 8, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig1
 ```
@@ -681,7 +678,7 @@ p2d <- ggplot(filter(risk_curve, scenario == "All trials"), aes(loss, 100 * medi
 fig3 <- (p2a | p2b) / (p2c | p2d)
 
 ggsave("fig3/fig3_loss_risk.png", fig3, width = 12,
-       height = 9, dpi = 600, device = ragg::agg_png, bg = "white")
+       height = 9, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig3
 ```
@@ -814,7 +811,7 @@ p3b <- ggplot(break_even, aes(sev_check, cost, fill = p)) +
 
 fig3 <- p3a + p3b
 
-ggsave("fig3/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig3
 ```
@@ -992,7 +989,7 @@ p4c <- ggplot(slope_draws, aes(slope)) +
 
 fig4 <- (p4a | (p4b / p4c)) + plot_layout(widths = c(1.8, 1))
 
-ggsave("fig3/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig4
 ```
@@ -1118,7 +1115,7 @@ p5b <- ggplot(sobol_long, aes(value, label, fill = index)) +
 
 fig5 <- p5a + p5b
 
-ggsave("fig3/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig5
 ```
@@ -1252,7 +1249,7 @@ p_s3 <- ggplot(re_df, aes(sample = slope)) +
   theme_paper()
 
 fig_s_diag <- p_s1 + p_s2 + p_s3
-ggsave("fig3/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
 
 write_csv(model_checks, "data3/model_checks.csv")
 write_csv(linearity, "data3/linearity_test.csv")
@@ -1342,7 +1339,7 @@ p_ind_b <- ggplot(slope_vs_inputs, aes(mean_eff, slope)) +
   labs(x = "Mean efficacy per trial", y = lab_slope, tag = "B") +
   theme_paper()
 
-ggsave("fig3/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 600, device = ragg::agg_png, bg = "white")
+ggsave("fig3/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
 
 write_csv(slope_vs_inputs, "data3/slope_vs_inputs_by_trial.csv")
 write_csv(slope_independence, "data3/slope_independence.csv")
