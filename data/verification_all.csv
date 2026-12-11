@@ -151,9 +151,11 @@ Discussion,"at 20%, losses to 25%",25,25,TRUE
 3.3 p1,efficacy in first three seasons 38%,38,38,TRUE
 3.3 p1,efficacy in 2025/26 49%,49,49,TRUE
 3.3 p1,two treatments above their check,2,2,TRUE
-3.3 p1,median efficacy below 25% from 48%,48,48,TRUE
-3.3 p1,median efficacy below 25% to 51%,51,51,TRUE
-3.3 p1,median efficacy above 35% = 34%,34,34,TRUE
+3.3 p1,median efficacy 5-15% class,48,48,TRUE
+3.3 p1,median efficacy 15-25% class,51,51,TRUE
+3.3 p1,median efficacy 25-35% class,41,41,TRUE
+3.3 p1,median efficacy 35-60% class,34,34,TRUE
+3.3 p1,Spearman rho efficacy vs S0 = -0.3,-0.3,-0.3,TRUE
 3.3 p1,simulated median protection 276 at 20%,276,276,TRUE
 3.3 p1,simulated 10th percentile 67.5 at 20%,67.5,67.1,FALSE
 3.3 p1,simulated 90th percentile 588 at 20%,588,588,TRUE

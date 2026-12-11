@@ -20,8 +20,8 @@ library(lme4)
 Output folders, figure theme, colors, and axis labels.
 
 ```{r setup}
-dir.create("fig3", showWarnings = FALSE)
-dir.create("data3", showWarnings = FALSE)
+dir.create("fig", showWarnings = FALSE)
+dir.create("data", showWarnings = FALSE)
 
 font_family <- if ("Arial" %in% systemfonts::system_fonts()$family) "Arial" else "sans"
 
@@ -151,10 +151,10 @@ above_limit <- plots_ret |>
   dplyr::select(ensaio_id, safra, trat, bloco, sev_max) |>
   arrange(desc(sev_max))
 
-write_csv(trial_selection, "data3/trial_selection.csv")
-write_csv(descriptive, "data3/descriptive_statistics.csv")
-write_csv(scale_check, "data3/severity_scale_check.csv")
-write_csv(above_limit, "data3/severity_above_scale_limit.csv")
+write_csv(trial_selection, "data/trial_selection.csv")
+write_csv(descriptive, "data/descriptive_statistics.csv")
+write_csv(scale_check, "data/severity_scale_check.csv")
+write_csv(above_limit, "data/severity_above_scale_limit.csv")
 ```
 
 ```{r}
@@ -176,7 +176,7 @@ trial_table <- trial_selection |>
   ) |>
   arrange(Season, State, Municipality)
 
-write_csv(trial_table, "data3/table_S1_trials_retained.csv")
+write_csv(trial_table, "data/table_S1_trials_retained.csv")
 
 nrow(trial_table)                     # deve dar 53
 count(trial_table, Retained)          # deve dar 39 Yes e 14 No
@@ -185,6 +185,89 @@ count(trial_table, Season, Retained)
 trial_table |> 
   filter(Retained == "No")
 ```
+
+## Verification: Sections 2.1-2.2 (data and trial selection)
+
+Helpers used by every verification chunk. `check()` compares a value written in the article (`reported`) with the value computed from the data (`computed`). `ok = TRUE` means the article value is the computed value rounded to `digits` decimals (use negative `digits` to round to tens, hundreds...). Every row is also stored in `verification`, exported at the end of the document.
+
+```{r check-sec2-data}
+verification <- tibble(
+  where = character(), claim = character(),
+  reported = numeric(), computed = numeric(), ok = logical()
+)
+
+check <- function(where, claim, reported, computed, digits = 1) {
+  computed <- as.numeric(unname(computed))[1]
+  row <- tibble(
+    where = where,
+    claim = claim,
+    reported = reported,
+    computed = round(computed, digits),
+    ok = !is.na(computed) & abs(computed - reported) <= 0.5 * 10^(-digits) + 1e-8
+  )
+  keep <- !(verification$where == where & verification$claim == claim)
+  verification <<- bind_rows(verification[keep, ], row)
+  row
+}
+
+show_checks <- function(...) print(bind_rows(...), n = Inf, width = Inf)
+
+# Raw file, before removing plots with missing yield or severity
+raw_plots <- read_csv("mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE)
+
+trials_raw <- raw_plots |>
+  distinct(ensaio_id, safra) |>
+  mutate(id = as.character(ensaio_id)) |>
+  tidyr::separate(
+    id, c("season", "uf", "municipio", "empresa", "code"),
+    sep = "_", extra = "merge", fill = "right"
+  )
+
+trials_dropped <- setdiff(unique(raw_plots$ensaio_id), unique(plots$ensaio_id))
+
+design <- raw_plots |>
+  group_by(safra, ensaio_id) |>
+  summarise(n_blocks = n_distinct(bloco), n_trat = n_distinct(trat), .groups = "drop")
+
+programs_by_season <- design |>
+  group_by(safra) |>
+  summarise(
+    n_trials = n(),
+    programs_min = min(n_trat) - 1,
+    programs_max = max(n_trat) - 1,
+    blocks_min = min(n_blocks),
+    blocks_max = max(n_blocks),
+    .groups = "drop"
+  )
+
+prog_max <- function(s) programs_by_season$programs_max[programs_by_season$safra == s]
+
+cat("Trials removed for missing yield or severity:\n"); print(trials_dropped)
+cat("\nPlots removed for missing yield or severity:", nrow(raw_plots) - nrow(plots), "\n\n")
+cat("Design by season (programs = treatments minus the untreated check):\n"); print(programs_by_season)
+cat("\nTrials by state (all 57):\n"); print(count(trials_raw, uf))
+cat("\nMunicipalities (all 57 trials):\n"); print(sort(unique(trials_raw$municipio)))
+cat("\nPlots above the 53% limit of the diagrammatic scale:\n"); print(scale_check); print(above_limit, n = Inf)
+
+show_checks(
+  check("2.1", "57 fungicide trials", 57, n_distinct(raw_plots$ensaio_id), 0),
+  check("2.1", "four growing seasons", 4, n_distinct(raw_plots$safra), 0),
+  check("2.1", "14 municipalities", 14, n_distinct(trials_raw$municipio), 0),
+  check("2.1", "four blocks (fewest in any trial)", 4, min(design$n_blocks), 0),
+  check("2.1", "four blocks (most in any trial)", 4, max(design$n_blocks), 0),
+  check("2.1", "five fungicide programs in 2022/23", 5, prog_max("2022-23"), 0),
+  check("2.1", "eight fungicide programs in 2023/24", 8, prog_max("2023-24"), 0),
+  check("2.1", "nine fungicide programs in 2024/25", 9, prog_max("2024-25"), 0),
+  check("2.1", "nine fungicide programs in 2025/26", 9, prog_max("2025-26"), 0),
+  check("2.1", "SAD ranges 1-53% (implies no plot above 53%)", 0, scale_check$n_above_limit[1], 0),
+  check("2.2", "four trials excluded (yield or severity not recorded)", 4, length(trials_dropped), 0),
+  check("2.2", "53 trials after removing missing data", 53, n_distinct(plots$ensaio_id), 0),
+  check("2.2", "39 trials met the 5 p.p. range criterion", 39, sum(trial_selection$retained), 0),
+  check("2.2", "14 trials not retained", 14, sum(!trial_selection$retained), 0),
+  check("Abstract", "53 field trials", 53, nrow(trial_selection), 0)
+)
+```
+
 
 
 
@@ -265,9 +348,9 @@ relative_summary <- bind_rows(mutate(means, safra = "Pooled"), means) |>
     .groups = "drop"
   )
 
-write_csv(damage_coef, "data3/damage_coefficients.csv")
-write_csv(trial_fits, "data3/damage_trial_fits.csv")
-write_csv(relative_summary, "data3/relative_yield_summary.csv")
+write_csv(damage_coef, "data/damage_coefficients.csv")
+write_csv(trial_fits, "data/damage_trial_fits.csv")
+write_csv(relative_summary, "data/relative_yield_summary.csv")
 ```
 
 ```{r}
@@ -381,14 +464,115 @@ fig1 <- ((p1a / p1b) | (p1c / p1d)) +
   plot_layout(guides = "collect") &
   theme(legend.position = "bottom")
 
-ggsave("fig3/fig1_damage.png", fig1, width = 12, height = 8, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig1_damage.png", fig1, width = 12, height = 8, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig1
 ```
 
+## Verification: Section 3.1 and Figure 1
+
+```{r check-sec3-1}
+dp <- filter(descriptive, unit == "Plots")
+dsc <- function(s, col) dp[[col]][dp$safra == s]
+rel_y <- function(s, col) relative_summary[[col]][relative_summary$safra == s]
+
+dc1 <- filter(damage_coef, model == "Treatment means")
+dcp <- filter(damage_coef, model == "Plots")
+dcb <- filter(damage_coef, model == "Plots + block")
+re_cor <- attr(VarCorr(m)$ensaio_id, "correlation")[1, 2]
+
+confint(m, parm = "beta_", method = "Wald")
+
+cat("Descriptive statistics (plots and treatment means):\n"); print(descriptive, width = Inf)
+cat("\nDamage model, three fits:\n"); print(damage_coef, width = Inf)
+cat("\nRelative yield (treatment means, values above 100% excluded):\n"); print(relative_summary)
+cat("\nTreatment means with relative yield above 100% (excluded from the summary):",
+    sum(means$relative_yield > 100), "of", nrow(means), "\n")
+
+show_checks(
+  # Paragraph 1: severity and yield
+  check("3.1 p1", "1,432 plots", 1432, nrow(plots_ret), 0),
+  check("3.1 p1", "39 retained trials", 39, n_distinct(plots_ret$ensaio_id), 0),
+  check("3.1 p1", "severity min 1.0%", 1.0, dsc("Pooled", "severity_min"), 1),
+  check("3.1 p1", "severity max 59.4%", 59.4, dsc("Pooled", "severity_max"), 1),
+  check("3.1 p1", "severity mean 17.9%", 17.9, dsc("Pooled", "severity_mean"), 1),
+  check("3.1 p1", "severity SD 11.9%", 11.9, dsc("Pooled", "severity_sd"), 1),
+  check("3.1 p1", "yield min 1,611", 1611, dsc("Pooled", "yield_min"), 0),
+  check("3.1 p1", "yield max 8,335", 8335, dsc("Pooled", "yield_max"), 0),
+  check("3.1 p1", "yield mean 5,097", 5097, dsc("Pooled", "yield_mean"), 0),
+  check("3.1 p1", "yield SD 1,255", 1255, dsc("Pooled", "yield_sd"), 0),
+  check("3.1 p1", "severity 2023/24 mean 19.9", 19.9, dsc("2023-24", "severity_mean"), 1),
+  check("3.1 p1", "severity 2023/24 SD 10.8", 10.8, dsc("2023-24", "severity_sd"), 1),
+  check("3.1 p1", "severity 2024/25 mean 18.7", 18.7, dsc("2024-25", "severity_mean"), 1),
+  check("3.1 p1", "severity 2024/25 SD 11.3", 11.3, dsc("2024-25", "severity_sd"), 1),
+  check("3.1 p1", "severity 2025/26 mean 17.4", 17.4, dsc("2025-26", "severity_mean"), 1),
+  check("3.1 p1", "severity 2025/26 SD 13.4", 13.4, dsc("2025-26", "severity_sd"), 1),
+  check("3.1 p1", "severity 2022/23 mean 12.5", 12.5, dsc("2022-23", "severity_mean"), 1),
+  check("3.1 p1", "severity 2022/23 SD 8.1", 8.1, dsc("2022-23", "severity_sd"), 1),
+  check("3.1 p1", "yield 2025/26 mean 5,817", 5817, dsc("2025-26", "yield_mean"), 0),
+  check("3.1 p1", "yield 2025/26 SD 958.5", 958.5, dsc("2025-26", "yield_sd"), 1),
+  check("3.1 p1", "yield 2024/25 mean 5,178", 5178, dsc("2024-25", "yield_mean"), 0),
+  check("3.1 p1", "yield 2024/25 SD 1,131", 1131, dsc("2024-25", "yield_sd"), 0),
+  check("3.1 p1", "yield 2022/23 mean 5,052", 5052, dsc("2022-23", "yield_mean"), 0),
+  check("3.1 p1", "yield 2022/23 SD 805.5", 805.5, dsc("2022-23", "yield_sd"), 1),
+  check("3.1 p1", "yield 2023/24 mean 3,904", 3904, dsc("2023-24", "yield_mean"), 0),
+  check("3.1 p1", "yield 2023/24 SD 1,003", 1003, dsc("2023-24", "yield_sd"), 0),
+
+  # Paragraph 2: damage model (treatment means)
+  check("3.1 p2", "beta0 = 5,609", 5609, dc1$intercept, 0),
+  check("3.1 p2", "beta0 95% CI lower 5,211", 5211, dc1$intercept - 1.96 * dc1$intercept_se, 0),
+  check("3.1 p2", "beta0 95% CI upper 6,006", 6006, dc1$intercept + 1.96 * dc1$intercept_se, 0),
+  check("3.1 p2", "beta1 = 33.6 kg/ha per p.p.", 33.6, -dc1$slope, 1),
+  check("3.1 p2", "beta1 95% CI 26.0 (weaker end)", 26.0, -dc1$slope_upper, 1),
+  check("3.1 p2", "beta1 95% CI 41.1 (stronger end)", 41.1, -dc1$slope_lower, 1),
+  check("3.1 p2", "relative damage 0.6% per p.p.", 0.6, -dc1$relative_damage, 1),
+  check("3.1 p2", "relative damage 95% CI 0.4", 0.4, -dc1$relative_upper, 1),
+  check("3.1 p2", "relative damage 95% CI 0.7", 0.7, -dc1$relative_lower, 1),
+  check("3.1 p2", "relative yield about 88% at 20% severity", 88, 100 + dc1$relative_damage * 20, 0),
+  check("3.1 p2", "relative yield min 54.4%", 54.4, rel_y("Pooled", "min"), 1),
+  check("3.1 p2", "relative yield max 99.8%", 99.8, rel_y("Pooled", "max"), 1),
+  check("3.1 p2", "relative yield mean 89.2%", 89.2, rel_y("Pooled", "mean"), 1),
+  check("3.1 p2", "relative yield SD 7.7", 7.7, rel_y("Pooled", "sd"), 1),
+  check("3.1 p2", "2024/25 min 54.4%", 54.4, rel_y("2024-25", "min"), 1),
+  check("3.1 p2", "2024/25 mean 88.8%", 88.8, rel_y("2024-25", "mean"), 1),
+  check("3.1 p2", "2024/25 SD 7.8", 7.8, rel_y("2024-25", "sd"), 1),
+  check("3.1 p2", "2023/24 min 59.1%", 59.1, rel_y("2023-24", "min"), 1),
+  check("3.1 p2", "2023/24 mean 85.2%", 85.2, rel_y("2023-24", "mean"), 1),
+  check("3.1 p2", "2023/24 SD 9.3", 9.3, rel_y("2023-24", "sd"), 1),
+  check("3.1 p2", "2022/23 min 75.6%", 75.6, rel_y("2022-23", "min"), 1),
+  check("3.1 p2", "2022/23 mean 91.2%", 91.2, rel_y("2022-23", "mean"), 1),
+  check("3.1 p2", "2022/23 SD 6.4", 6.4, rel_y("2022-23", "sd"), 1),
+  check("3.1 p2", "2025/26 min 78.3%", 78.3, rel_y("2025-26", "min"), 1),
+  check("3.1 p2", "2025/26 mean 91.7%", 91.7, rel_y("2025-26", "mean"), 1),
+  check("3.1 p2", "2025/26 SD 5.0", 5.0, rel_y("2025-26", "sd"), 1),
+
+  # Paragraph 3: heterogeneity and robustness
+  check("3.1 p3", "between-trial SD intercept 1,210", 1210, dc1$sd_intercept, 0),
+  check("3.1 p3", "between-trial SD slope 16.5", 16.5, dc1$sd_slope, 1),
+  check("3.1 p3", "SD slope about half the mean slope", 0.5, dc1$sd_slope / -dc1$slope, 1),
+  check("3.1 p3", "intercept-slope correlation r = -0.1", -0.1, re_cor, 1),
+  check("3.1 p3", "BLUP slopes negative in all 39 trials (n positive)", 0, sum(trial_fits$slope >= 0), 0),
+  check("3.1 p3", "BLUP slopes from 14.0", 14.0, min(-trial_fits$slope), 1),
+  check("3.1 p3", "BLUP slopes to 59.2", 59.2, max(-trial_fits$slope), 1),
+  check("3.1 p3", "plot-level slope 27.2", 27.2, -dcp$slope, 1),
+  check("3.1 p3", "plot-level CI 20.6", 20.6, -dcp$slope_upper, 1),
+  check("3.1 p3", "plot-level CI 33.9", 33.9, -dcp$slope_lower, 1),
+  check("3.1 p3", "plot + block slope 27.91", 27.91, -dcb$slope, 2),
+  check("3.1 p3", "plot + block CI 21.1", 21.1, -dcb$slope_upper, 1),
+  check("3.1 p3", "plot + block CI 34.7", 34.7, -dcb$slope_lower, 1),
+  check("3.1 p3", "plot CIs overlap primary CI (1 = yes)", 1,
+        as.numeric(-dcp$slope_lower >= -dc1$slope_upper & -dcb$slope_lower >= -dc1$slope_upper), 0),
+
+  # Abstract and Discussion values that come from this section
+  check("Abstract", "about 34 kg/ha per p.p.", 34, -dc1$slope, 0),
+  check("Abstract", "0.6% of attainable yield per p.p.", 0.6, -dc1$relative_damage, 1)
+)
+```
+
+
 # Fungicide efficacy and shared helpers
 
-Efficacy and observed yield gain of each treatment relative to its untreated check, and functions used by the simulations. Efficacy decreases with untreated severity, so it is sampled conditionally on S0: logit efficacy is regressed on S0, and draws combine the fitted value at S0 with a resampled residual.
+Efficacy and observed yield protection of each treatment relative to its untreated check, and functions used by the simulations. Efficacy decreases with untreated severity, so it is sampled conditionally on S0: logit efficacy is regressed on S0, and draws combine the fitted value at S0 with a resampled residual.
 
 ```{r efficacy}
 treatments <- means |>
@@ -452,8 +636,8 @@ efficacy_dependence <- tibble(
 
 efficacy_conditional <- tibble(sev_check = eff_grid, mean_efficacy = eff_mean)
 
-write_csv(treatments, "data3/treatment_efficacy.csv")
-write_csv(efficacy_dependence, "data3/efficacy_dependence.csv")
+write_csv(treatments, "data/treatment_efficacy.csv")
+write_csv(efficacy_dependence, "data/efficacy_dependence.csv")
 efficacy_support <- tibble(
   n_treatments = nrow(treatments),
   n_efficacy_le_0 = sum(treatments$efficacy <= 0),
@@ -465,8 +649,8 @@ efficacy_support <- tibble(
   n_treatments_s0_gt_45 = sum(treatments$sev_check > 45)
 )
 
-write_csv(efficacy_conditional, "data3/efficacy_conditional.csv")
-write_csv(efficacy_support, "data3/efficacy_support.csv")
+write_csv(efficacy_conditional, "data/efficacy_conditional.csv")
+write_csv(efficacy_support, "data/efficacy_support.csv")
 ```
 
 # Yield-loss risk
@@ -520,9 +704,9 @@ loss_checks <- tibble(
   )
 )
 
-write_csv(loss_curve, "data3/loss_risk_curve.csv")
-write_csv(loss_limits, "data3/loss_risk_thresholds.csv")
-write_csv(loss_checks, "data3/loss_risk_checks.csv")
+write_csv(loss_curve, "data/loss_risk_curve.csv")
+write_csv(loss_limits, "data/loss_risk_thresholds.csv")
+write_csv(loss_checks, "data/loss_risk_checks.csv")
 ```
 
 ## Unconditional risk
@@ -616,17 +800,17 @@ discard_summary <- tibble(
   max_proportion_discarded = c(prop_discard_cond, max(prop_discard_outer))
 )
 
-write_csv(discard_summary, "data3/discarded_draws.csv")
-write_csv(risk_curve, "data3/unconditional_risk_curve.csv")
-write_csv(risk_table, "data3/unconditional_risk_table.csv")
-write_csv(pressure_table, "data3/disease_pressure_checks.csv")
+write_csv(discard_summary, "data/discarded_draws.csv")
+write_csv(risk_curve, "data/unconditional_risk_curve.csv")
+write_csv(risk_table, "data/unconditional_risk_table.csv")
+write_csv(pressure_table, "data/disease_pressure_checks.csv")
 ```
 
 ## Figure 2
 
 Conditional loss (A, B), absolute loss by attainable yield (C), and unconditional risk (D).
 
-```{r fig3}
+```{r fig2}
 loss_band <- distinct(loss_curve, sev_max, median, q05, q25, q75, q95)
 
 absolute_loss <- expand_grid(
@@ -675,19 +859,105 @@ p2d <- ggplot(filter(risk_curve, scenario == "All trials"), aes(loss, 100 * medi
   labs(x = "Yield loss threshold (%)", y = "Probability of exceeding the loss (%)", tag = "D") +
   theme_paper()
 
-fig3 <- (p2a | p2b) / (p2c | p2d)
+fig2 <- (p2a | p2b) / (p2c | p2d)
 
-ggsave("fig3/fig3_loss_risk.png", fig3, width = 12,
+ggsave("fig/fig2_loss_risk.png", fig2, width = 12,
        height = 9, dpi = 300, device = ragg::agg_png, bg = "white")
 
-fig3
+fig2
 ```
+
+## Verification: Sections 2.5 and 3.2 and Figure 2
+
+```{r check-sec3-2}
+lb  <- function(s, col) loss_band[[col]][loss_band$sev_max == s]
+ll  <- function(t, col) loss_limits[[col]][loss_limits$threshold == t]
+lc  <- function(s, t) loss_curve$p_exceed[loss_curve$sev_max == s & loss_curve$threshold == t]
+lck <- function(metric) loss_checks$value[loss_checks$metric == metric]
+ex  <- function(l, j) exc[, as.character(l), j]
+exs <- function(l, s) exc_season[, as.character(l), s]
+press <- function(s) pressure_table$mean[pressure_table$safra == s]
+
+D_hat <- -fe[2] / fe[1]                     # proportion of attainable yield lost per p.p.
+abs_loss <- function(s, y) D_hat * s * y    # same formula as Figure 2C
+other_seasons <- pressure_table$mean[!pressure_table$safra %in% c("Pooled", "2022-23")]
+beta_diff <- sapply(loss_thresholds, function(l) median(ex(l, "All trials")) - median(ex(l, "All trials (beta)")))
+
+cat("Discarded draws (A <= 750):\n"); print(discard_summary)
+cat("\nConditional loss at selected severities:\n"); print(filter(loss_band, sev_max %in% c(10, 20, 30, 40, 50, 60)))
+cat("\nLowest severity with P(loss > threshold) >= 0.5 and 0.8:\n"); print(loss_limits)
+cat("\nMax P(loss > 30%) within 0-60% severity:", max(loss_curve$p_exceed[loss_curve$threshold == 30]), "\n")
+cat("\nEmpirical check (BLUPs) and P(b > 0):\n"); print(loss_checks)
+cat("\nUnconditional risk, median (95% UI):\n"); print(risk_table)
+cat("\nUntreated-check severity by season:\n"); print(pressure_table)
+cat("\nAll trials minus beta scenario (medians, by threshold):\n"); print(setNames(round(beta_diff, 3), loss_thresholds))
+
+show_checks(
+  check("2.5", "0.004% of draws discarded (A <= 750)", 0.004, 100 * prop_discard_cond, 3),
+  check("2.5", "untreated checks of all 53 trials", 53, nrow(checks), 0),
+
+  # Paragraph 2: conditional loss (Figure 2A-B)
+  check("3.2 p2", "median loss 12.0% at 20% severity", 12.0, lb(20, "median"), 1),
+  check("3.2 p2", "5th percentile 2.0% at 20%", 2.0, lb(20, "q05"), 1),
+  check("3.2 p2", "95th percentile 24.5% at 20%", 24.5, lb(20, "q95"), 1),
+  check("3.2 p2", "median loss 35.9% at 60% severity", 35.9, lb(60, "median"), 1),
+  check("3.2 p2", "5th percentile 5.9% at 60%", 5.9, lb(60, "q05"), 1),
+  check("3.2 p2", "95th percentile 73.6% at 60%", 73.6, lb(60, "q95"), 1),
+  check("3.2 p2", "loss > 10%: P >= 0.5 at 17% severity", 17, ll(10, "sev_p50"), 0),
+  check("3.2 p2", "loss > 10%: P >= 0.8 at 30% severity", 30, ll(10, "sev_p80"), 0),
+  check("3.2 p2", "loss > 20%: P >= 0.5 at 34% severity", 34, ll(20, "sev_p50"), 0),
+  check("3.2 p2", "loss > 20%: P >= 0.8 at 59% severity", 59, ll(20, "sev_p80"), 0),
+  check("3.2 p2", "loss > 30% never reaches P = 0.8 (1 = true)", 1, as.numeric(is.na(ll(30, "sev_p80"))), 0),
+  check("3.2 p2", "at 60%, ~5% of fields lost < 6%", 6, lb(60, "q05"), 0),
+  check("3.2 p2", "2.4% of simulated fields with b > 0", 2.4, 100 * lck("p_slope_positive"), 1),
+  check("3.2 p2", "63% of simulated fields > 10% loss at 20%", 63, 100 * lc(20, 10), 0),
+  check("3.2 p2", "81% of simulated fields > 10% loss at 30%", 81, 100 * lc(30, 10), 0),
+  check("3.2 p2", "67% of trials (BLUP) > 10% loss at 20%", 67, 100 * lck("trials_loss_gt10_at_sev20"), 0),
+  check("3.2 p2", "85% of trials (BLUP) > 10% loss at 30%", 85, 100 * lck("trials_loss_gt10_at_sev30"), 0),
+  check("3.2 p2", "13% of simulated fields > 10% loss at 10%", 13, 100 * lc(10, 10), 0),
+  check("3.2 p2", "5% of trials (BLUP) > 10% loss at 10%", 5, 100 * lck("trials_loss_gt10_at_sev10"), 0),
+
+  # Paragraph 3: absolute loss (Figure 2C), rounded to tens
+  check("3.2 p3", "360 kg/ha at 20% and 3,000 kg/ha", 360, abs_loss(20, 3000), -1),
+  check("3.2 p3", "900 kg/ha at 20% and 7,500 kg/ha", 900, abs_loss(20, 7500), -1),
+  check("3.2 p3", "1,080 kg/ha at 60% and 3,000 kg/ha", 1080, abs_loss(60, 3000), -1),
+  check("3.2 p3", "2,700 kg/ha at 60% and 7,500 kg/ha", 2700, abs_loss(60, 7500), -1),
+
+  # Paragraph 3: unconditional risk (Figure 2D)
+  check("3.2 p3", "P(loss > 5%) = 0.7", 0.7, median(ex(5, "All trials")), 1),
+  check("3.2 p3", "P(loss > 10%) = 0.5", 0.5, median(ex(10, "All trials")), 1),
+  check("3.2 p3", "P(loss > 20%) = 0.2", 0.2, median(ex(20, "All trials")), 1),
+  check("3.2 p3", "P(loss > 30%) = 0.1", 0.1, median(ex(30, "All trials")), 1),
+  check("3.2 p3", "P(loss > 10%) 95% UI lower 0.3", 0.3, quantile(ex(10, "All trials"), 0.025), 1),
+  check("3.2 p3", "P(loss > 10%) 95% UI upper 0.7", 0.7, quantile(ex(10, "All trials"), 0.975), 1),
+  check("3.2 p3", "losses > 30% in about 12% of fields", 12, 100 * median(ex(30, "All trials")), 0),
+  check("3.2 p3", "2022/23 untreated severity mean 15.8%", 15.8, press("2022-23"), 1),
+  check("3.2 p3", "other seasons mean from 25.4%", 25.4, min(other_seasons), 1),
+  check("3.2 p3", "other seasons mean to 26.1%", 26.1, max(other_seasons), 1),
+  check("3.2 p3", "2022/23 P(loss > 10%) = 0.34", 0.34, median(exs(10, "2022-23")), 2),
+  check("3.2 p3", "2022/23 UI lower 0.17", 0.17, quantile(exs(10, "2022-23"), 0.025), 2),
+  check("3.2 p3", "2022/23 UI upper 0.55", 0.55, quantile(exs(10, "2022-23"), 0.975), 2),
+  check("3.2 p3", "beta fit nearly identical (largest difference)", 0, max(abs(beta_diff)), 1),
+  check("3.2 p3", "retained trials mean untreated severity 27.0%", 27.0, mean(checks_ret$S0), 1),
+  check("3.2 p3", "all trials mean untreated severity 23.4%", 23.4, mean(checks$S0), 1),
+  check("3.2 p3", "retained trials P(loss > 10%) = 0.64", 0.64, median(ex(10, "Retained trials")), 2),
+  check("3.2 p3", "retained trials UI lower 0.4", 0.4, quantile(ex(10, "Retained trials"), 0.025), 1),
+  check("3.2 p3", "retained trials UI upper 0.7", 0.7, quantile(ex(10, "Retained trials"), 0.975), 1),
+
+  # Abstract and Discussion
+  check("Abstract", "loss > 10% more likely than not at about 17%", 17, ll(10, "sev_p50"), 0),
+  check("Abstract", "about half of untreated fields lost > 10%", 0.5, median(ex(10, "All trials")), 1),
+  check("Discussion", "at 20%, losses from 2%", 2, lb(20, "q05"), 0),
+  check("Discussion", "at 20%, losses to 25%", 25, lb(20, "q95"), 0)
+)
+```
+
 
 # Fungicide profitability
 
 ## Break-even
 
-Yield gain in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
+Yield protection in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
 
 ```{r break-even}
 set.seed(2026)
@@ -736,15 +1006,15 @@ gain_by_class <- treatments |>
     n_negative = sum(gain < 0)
   )
 
-write_csv(left_join(break_even, gain_summary, by = "sev_check"), "data3/break_even_probabilities.csv")
-write_csv(be_thresholds, "data3/break_even_thresholds.csv")
-write_csv(be_unconditional, "data3/break_even_unconditional.csv")
-write_csv(gain_by_class, "data3/gain_by_severity_class.csv")
+write_csv(left_join(break_even, gain_summary, by = "sev_check"), "data/break_even_probabilities.csv")
+write_csv(be_thresholds, "data/break_even_thresholds.csv")
+write_csv(be_unconditional, "data/break_even_unconditional.csv")
+write_csv(gain_by_class, "data/gain_by_severity_class.csv")
 ```
 
-## Fraction of gain explained by severity reduction
+## Fraction of protection explained by severity reduction
 
-Predicted gain from the damage slope (fixed or trial-specific) times the severity reduction, and a mixed model of observed gain on severity reduction.
+Predicted protection from the damage slope (fixed or trial-specific) times the severity reduction, and a mixed model of observed protection on severity reduction.
 
 ```{r gain-fraction}
 gain_fraction <- treatments |>
@@ -768,14 +1038,14 @@ m_gain <- lmer(gain ~ reduction + (1 + reduction | ensaio_id), data = gain_fract
 
 gain_model <- as_tibble(summary(m_gain)$coefficients, rownames = "term")
 
-write_csv(gain_fraction, "data3/gain_fraction_treatments.csv")
-write_csv(gain_fraction_summary, "data3/gain_fraction_summary.csv")
-write_csv(gain_model, "data3/gain_model_coefficients.csv")
+write_csv(gain_fraction, "data/gain_fraction_treatments.csv")
+write_csv(gain_fraction_summary, "data/gain_fraction_summary.csv")
+write_csv(gain_model, "data/gain_model_coefficients.csv")
 ```
 
 ## Figure 3
 
-Simulated and observed yield gain (A) and break-even probability (B).
+Simulated and observed yield protection (A) and break-even probability (B).
 
 ```{r fig3}
 p3a <- ggplot() +
@@ -811,10 +1081,138 @@ p3b <- ggplot(break_even, aes(sev_check, cost, fill = p)) +
 
 fig3 <- p3a + p3b
 
-ggsave("fig3/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig3
 ```
+
+## Verification: Sections 2.6-2.7 and 3.3 and Figure 3
+
+```{r check-sec3-3}
+eff_season <- treatments |>
+  group_by(safra) |>
+  summarise(n = n(), mean = 100 * mean(efficacy), median = 100 * median(efficacy), .groups = "drop")
+
+eff_class <- treatments |>
+  mutate(class = cut(sev_check, c(5, 15, 25, 35, 60), include.lowest = TRUE)) |>
+  group_by(class) |>
+  summarise(
+    n = n(), n_trials = n_distinct(ensaio_id),
+    median_eff = 100 * median(efficacy), mean_eff = 100 * mean(efficacy),
+    .groups = "drop"
+  )
+
+prog <- treatments |>
+  group_by(trat) |>
+  summarise(n = n(), mean_eff = mean(efficacy), .groups = "drop")
+
+# Share of efficacy variance between programs: two ways (the article should say which one it used)
+r2_prog <- summary(lm(efficacy ~ factor(trat), data = treatments))$r.squared
+icc_fit <- lmer(efficacy ~ 1 + (1 | trat) + (1 | ensaio_id), data = mutate(treatments, trat = factor(trat)))
+vc <- as.data.frame(VarCorr(icc_fit))
+share_prog <- vc$vcov[vc$grp == "trat"] / sum(vc$vcov)
+
+gs   <- function(s, col) gain_summary[[col]][abs(gain_summary$sev_check - s) < 1e-9]
+gm   <- function(term, col) gain_model[[col]][gain_model$term == term]
+be_t <- function(k, col) be_thresholds[[col]][be_thresholds$cost == k]
+rel_gain <- 100 * treatments$gain / treatments$prod_check
+p600_60  <- break_even$p[break_even$cost == 600 & abs(break_even$sev_check - 60) < 1e-9]
+
+big_gain <- treatments |>
+  filter(gain > 900) |>
+  arrange(sev_check) |>
+  dplyr::select(ensaio_id, safra, trat, sev_check, sev_max, gain)
+big_gain_low <- filter(big_gain, sev_check < 15)
+
+cat("Efficacy by season (%):\n"); print(eff_season)
+cat("\nEfficacy by untreated-severity class (%):\n"); print(eff_class)
+cat("\nMean efficacy by program (trat):\n"); print(prog)
+cat("\nShare of efficacy variance between programs: R2 (lm) =", round(r2_prog, 3),
+    "| variance component (lmer) =", round(share_prog, 3), "\n")
+cat("\nLogit efficacy model and support:\n"); print(efficacy_dependence); print(efficacy_support)
+cat("\nSimulated yield protection at selected severities:\n")
+print(filter(gain_summary, sev_check %in% c(10, 15, 20, 25, 30, 40, 50, 60)))
+cat("\nObserved protection by untreated-severity class:\n"); print(gain_by_class)
+cat("\nTreatments with protection above 900 kg/ha:\n"); print(big_gain, n = Inf)
+cat("\nFraction of protection explained and mixed model of protection on reduction:\n")
+print(gain_fraction_summary, width = Inf); print(gain_model)
+cat("\nBreak-even thresholds and unconditional break-even:\n"); print(be_thresholds); print(be_unconditional)
+
+show_checks(
+  # Section 2.6
+  check("2.6", "n = 319 treatments", 319, nrow(treatments), 0),
+  check("2.6", "treatments from 39 trials", 39, n_distinct(treatments$ensaio_id), 0),
+  check("2.6", "mean efficacy among programs from 0.35", 0.35, min(prog$mean_eff), 2),
+  check("2.6", "mean efficacy among programs to 0.48", 0.48, max(prog$mean_eff), 2),
+  check("2.6", "programs explain about 5% of variance (R2, %)", 5, 100 * r2_prog, 0),
+  check("2.6", "programs explain about 5% of variance (variance component, %)", 5, 100 * share_prog, 0),
+  check("2.6", "Spearman rho efficacy vs S0 = -0.3", -0.3, efficacy_dependence$spearman, 1),
+  check("2.6", "constraint to [0.01, 0.99] affected two treatments", 2, efficacy_support$n_efficacy_lt_001, 0),
+  check("2.6", "logit intercept = 0.2", 0.2, efficacy_dependence$logit_intercept, 1),
+  check("2.6", "logit slope = -0.02 per p.p.", -0.02, efficacy_dependence$logit_slope, 2),
+  check("2.6", "logit slope SE = 0.004", 0.004, efficacy_dependence$logit_slope_se, 3),
+  check("2.6", "S0 range from 8.3%", 8.3, efficacy_support$s0_min, 1),
+  check("2.6", "S0 range to 58.3%", 58.3, efficacy_support$s0_max, 1),
+  check("2.6", "only four trials with S0 above 45%", 4, efficacy_support$n_trials_s0_gt_45, 0),
+
+  # Section 3.3, paragraph 1
+  check("3.3 p1", "efficacy mean 42%", 42, 100 * mean(treatments$efficacy), 0),
+  check("3.3 p1", "efficacy median 41%", 41, 100 * median(treatments$efficacy), 0),
+  check("3.3 p1", "efficacy min 0%", 0, 100 * min(treatments$efficacy), 0),
+  check("3.3 p1", "efficacy max 92%", 92, 100 * max(treatments$efficacy), 0),
+  check("3.3 p1", "efficacy in first three seasons 38%", 38,
+        100 * mean(treatments$efficacy[treatments$safra != "2025-26"]), 0),
+  check("3.3 p1", "efficacy in 2025/26 49%", 49, eff_season$mean[eff_season$safra == "2025-26"], 0),
+  check("3.3 p1", "two treatments above their check", 2, sum(treatments$sev_max > treatments$sev_check), 0),
+  check("3.3 p1", "median efficacy 5-15% class",  48, eff_class$median_eff[1], 0),
+  check("3.3 p1", "median efficacy 15-25% class", 51, eff_class$median_eff[2], 0),
+  check("3.3 p1", "median efficacy 25-35% class", 41, eff_class$median_eff[3], 0),
+  check("3.3 p1", "median efficacy 35-60% class", 34, eff_class$median_eff[4], 0),
+  check("3.3 p1", "Spearman rho efficacy vs S0 = -0.3", -0.3, efficacy_dependence$spearman, 1),
+  check("3.3 p1", "simulated median protection 276 at 20%", 276, gs(20, "median"), 0),
+  check("3.3 p1", "simulated 10th percentile 67.5 at 20%", 67.5, gs(20, "q10"), 1),
+  check("3.3 p1", "simulated 90th percentile 588 at 20%", 588, gs(20, "q90"), 0),
+  check("3.3 p1", "simulated median protection 472.5 at 60%", 472.5, gs(60, "median"), 1),
+  check("3.3 p1", "simulated 10th percentile 102 at 60%", 102, gs(60, "q10"), 0),
+  check("3.3 p1", "simulated 90th percentile 1,162 at 60%", 1162, gs(60, "q90"), 0),
+  check("3.3 p1", "observed median 265.5 (5-15%)", 265.5, gain_by_class$median_gain[1], 1),
+  check("3.3 p1", "observed median 403.5 (15-25%)", 403.5, gain_by_class$median_gain[2], 1),
+  check("3.3 p1", "observed median 351 (25-35%)", 351, gain_by_class$median_gain[3], 0),
+  check("3.3 p1", "observed median 351 (35-60%)", 351, gain_by_class$median_gain[4], 0),
+  check("3.3 p1", "24 of 319 treatments below the check", 24, sum(treatments$gain < 0), 0),
+  check("3.3 p1", "protection > 900 in low-severity trials, S0 from 9.3%", 9.3, min(big_gain_low$sev_check), 1),
+  check("3.3 p1", "protection > 900 in low-severity trials, S0 to 14.0%", 14.0, max(big_gain_low$sev_check), 1),
+
+  # Section 3.3, paragraph 2
+  check("3.3 p2", "severity reduction explains 87.6%", 87.6, 100 * gain_fraction_summary$fraction_fixed, 1),
+  check("3.3 p2", "81.0% with trial-specific slopes", 81.0, 100 * gain_fraction_summary$fraction_blup, 1),
+  check("3.3 p2", "slope 23.4 kg/ha per p.p. of reduction", 23.4, gm("reduction", "Estimate"), 1),
+  check("3.3 p2", "slope SE = 3", 3, gm("reduction", "Std. Error"), 0),
+  check("3.3 p2", "intercept 172.5 kg/ha", 172.5, gm("(Intercept)", "Estimate"), 1),
+  check("3.3 p2", "intercept SE = 55.5", 55.5, gm("(Intercept)", "Std. Error"), 1),
+  check("3.3 p2", "yield increase 9.7% on average", 9.7, mean(rel_gain), 1),
+  check("3.3 p2", "yield increase median 8.0%", 8.0, median(rel_gain), 1),
+
+  # Section 3.3, paragraph 3 (Figure 3B)
+  check("3.3 p3", "P = 0.5 at 10.0% for 150 kg/ha", 10.0, be_t(150, "sev_p50"), 1),
+  check("3.3 p3", "P = 0.5 at 22.5% for 300 kg/ha", 22.5, be_t(300, "sev_p50"), 1),
+  check("3.3 p3", "P = 0.5 at 46.5% for 450 kg/ha", 46.5, be_t(450, "sev_p50"), 1),
+  check("3.3 p3", "600 kg/ha never reaches P = 0.5 (1 = true)", 1, as.numeric(is.na(be_t(600, "sev_p50"))), 0),
+  check("3.3 p3", "600 kg/ha: P = 0.3 at 60%", 0.3, p600_60, 1),
+  check("3.3 p3", "P = 0.8 for 150 kg/ha at 26.5%", 26.5, be_t(150, "sev_p80"), 1),
+  check("3.3 p3", "P = 0.8 reached only by 150 kg/ha (1 = true)", 1,
+        as.numeric(all(is.na(be_thresholds$sev_p80[be_thresholds$cost != 150]))), 0),
+
+  # Abstract and Discussion
+  check("Abstract", "programs reduced severity by 42% on average", 42, 100 * mean(treatments$efficacy), 0),
+  check("Abstract", "programs protected yield by about 10%", 10, mean(rel_gain), 0),
+  check("Abstract", "150 kg/ha: even odds at 10% severity", 10, be_t(150, "sev_p50"), 0),
+  check("Abstract", "450 kg/ha: about 47% severity", 47, be_t(450, "sev_p50"), 0)
+)
+
+eff_class
+```
+
 
 # Value of severity information
 
@@ -901,11 +1299,11 @@ realized_summary <- realized |>
     max_value = max(value)
   )
 
-write_csv(voi_curve, "data3/voi_curve.csv")
-write_csv(voi_prior, "data3/voi_prior_comparison.csv")
-write_csv(voi_slope, "data3/voi_slope_scenarios.csv")
-write_csv(voi_slope_summary, "data3/voi_slope_summary.csv")
-write_csv(realized_summary, "data3/voi_realized_summary.csv")
+write_csv(voi_curve, "data/voi_curve.csv")
+write_csv(voi_prior, "data/voi_prior_comparison.csv")
+write_csv(voi_slope, "data/voi_slope_scenarios.csv")
+write_csv(voi_slope_summary, "data/voi_slope_summary.csv")
+write_csv(realized_summary, "data/voi_realized_summary.csv")
 ```
 
 ## Figure 4
@@ -989,10 +1387,77 @@ p4c <- ggplot(slope_draws, aes(slope)) +
 
 fig4 <- (p4a | (p4b / p4c)) + plot_layout(widths = c(1.8, 1))
 
-ggsave("fig3/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig4
 ```
+
+## Verification: Sections 2.8-2.9 and 3.4 and Figure 4
+
+```{r check-sec3-4}
+vp <- function(p, col) voi_prior[[col]][voi_prior$prior == p]
+vs <- function(s, col) voi_slope_summary[[col]][voi_slope_summary$scenario == s]
+sr <- function(s) slope_reference$slope[slope_reference$scenario == s]
+cv <- function(x) sd(x) / mean(x)
+
+mean_gain_all <- mean(b_mean * eff_at(checks$S0) * checks$S0)   # expected protection without information
+
+tol_zero <- 1   # kg/ha: what counts as "EVPI close to zero"
+evpi_low_end  <- max(voi_curve$cost[voi_curve$cost < ref_cost & voi_curve$evpi < tol_zero])
+evpi_high_end <- min(voi_curve$cost[voi_curve$cost > ref_cost & voi_curve$evpi < tol_zero])
+last_positive <- max(voi_curve$cost[voi_curve$with_info > 1e-9])
+
+cat("E(-b) used in the EVPI:", round(b_mean, 2), "\n")
+cat("Expected protection without information:", round(mean_gain_all, 1), "| ref_cost (max EVPI):", ref_cost, "\n\n")
+cat("EVPI curve around the relevant costs:\n")
+print(filter(voi_curve, cost %in% c(0, 30, 45, 60, 300, 315, 330, 510, 525, 540, 555, 570)))
+cat("\nPrior comparison:\n"); print(voi_prior)
+cat("\nSlope scenarios:\n"); print(slope_reference); print(voi_slope_summary)
+cat("\nRealized value of information:\n"); print(realized_summary, width = Inf)
+
+show_checks(
+  # Section 2.8-2.9
+  check("2.8", "prior with one value per trial, 53 trials", 53, nrow(checks), 0),
+  check("2.8", "alternative prior with 39 retained trials", 39, nrow(checks_ret), 0),
+
+  # Paragraph 1 (Figure 4A)
+  check("3.4 p1", "expected protection without information 312", 312, mean_gain_all, 0),
+  check("3.4 p1", "with information, return positive up to ~555", 555, last_positive, 0),
+  check("3.4 p1", "EVPI close to zero below 45 kg/ha", 45, evpi_low_end, 0),
+  check("3.4 p1", "EVPI close to zero above 525 kg/ha", 525, evpi_high_end, 0),
+  check("3.4 p1", "maximum EVPI 66 kg/ha", 66, vp("All trials", "max_evpi"), 0),
+  check("3.4 p1", "at a program cost of 315 kg/ha", 315, vp("All trials", "cost_at_max"), 0),
+  check("3.4 p1", "mean untreated severity, all trials 23.4%", 23.4, vp("All trials", "mean_severity"), 1),
+  check("3.4 p1", "mean untreated severity, retained 27.0%", 27.0, vp("Retained trials", "mean_severity"), 1),
+  check("3.4 p1", "CV all trials 0.6", 0.6, cv(checks$S0), 1),
+  check("3.4 p1", "CV retained trials 0.4", 0.4, cv(checks_ret$S0), 1),
+  check("3.4 p1", "retained prior: max EVPI 51", 51, vp("Retained trials", "max_evpi"), 0),
+  check("3.4 p1", "retained prior: at 360 kg/ha", 360, vp("Retained trials", "cost_at_max"), 0),
+
+  # Paragraph 2 (inset)
+  check("3.4 p2", "without information the program is not applied (0 = not applied)", 0, as.numeric(apply_without), 0),
+  check("3.4 p2", "expected protection below the cost (1 = true)", 1, as.numeric(mean_gain_all < ref_cost), 0),
+  check("3.4 p2", "decision unchanged in 43.2% of fields", 43.2, 100 * realized_summary$p_zero, 1),
+  check("3.4 p2", "net return increased in 32.9% of fields", 32.9, 100 * realized_summary$p_positive, 1),
+  check("3.4 p2", "increase up to 2,610 kg/ha", 2610, realized_summary$max_value, 0),
+  check("3.4 p2", "net return reduced in 24.0% of fields", 24.0, 100 * realized_summary$p_negative, 1),
+  check("3.4 p2", "reduction up to 1,125 kg/ha", 1125, -realized_summary$min_value, 0),
+
+  # Paragraph 3 (Figure 4B-C)
+  check("3.4 p3", "stronger damage slope 41.2", 41.2, -sr("Stronger damage"), 1),
+  check("3.4 p3", "weaker damage slope 26.1", 26.1, -sr("Weaker damage"), 1),
+  check("3.4 p3", "same weaker limit written as 26.0 in Section 3.1", 26.0, -sr("Weaker damage"), 1),
+  check("3.4 p3", "stronger damage: max EVPI 79.5", 79.5, vs("Stronger damage", "max_evpi"), 1),
+  check("3.4 p3", "stronger damage: at 375 kg/ha", 375, vs("Stronger damage", "cost_at_max"), 0),
+  check("3.4 p3", "weaker damage: max EVPI 51", 51, vs("Weaker damage", "max_evpi"), 0),
+  check("3.4 p3", "weaker damage: at 240 kg/ha", 240, vs("Weaker damage", "cost_at_max"), 0),
+
+  # Abstract and Discussion
+  check("Abstract", "information worth at most 66 kg/ha", 66, vp("All trials", "max_evpi"), 0),
+  check("Discussion", "maximum EVPI 51 vs 66 (retained prior)", 51, vp("Retained trials", "max_evpi"), 0)
+)
+```
+
 
 # Global sensitivity of net return
 
@@ -1072,8 +1537,8 @@ sobol_table <- bind_rows(lapply(seq_along(gsa_inputs), function(j) {
   mutate(interaction = total_order - first_order) |>
   arrange(desc(total_order))
 
-write_csv(prcc_table, "data3/gsa_prcc.csv")
-write_csv(sobol_table, "data3/gsa_sobol.csv")
+write_csv(prcc_table, "data/gsa_prcc.csv")
+write_csv(sobol_table, "data/gsa_sobol.csv")
 ```
 
 ## Figure 5
@@ -1115,7 +1580,7 @@ p5b <- ggplot(sobol_long, aes(value, label, fill = index)) +
 
 fig5 <- p5a + p5b
 
-ggsave("fig3/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 300, device = ragg::agg_png, bg = "white")
 
 fig5
 ```
@@ -1126,6 +1591,48 @@ sobol_table |> mutate(across(where(is.numeric), \(x) round(x, 2)))
 ```{r}
 sum(sobol_table$first_order)
 ```
+
+## Verification: Sections 2.10-2.11 and 3.5 and Figure 5 (Supplementary Figure S1)
+
+```{r check-sec3-5}
+pr <- function(i, col = "prcc") prcc_table[[col]][prcc_table$input == i]
+sb <- function(i, col) sobol_table[[col]][sobol_table$input == i]
+bio <- c("severity", "damage", "efficacy")
+ci_width <- prcc_table$upper - prcc_table$lower
+
+cat("PRCC:\n"); print(prcc_table, width = Inf)
+cat("\nSobol indices:\n"); print(sobol_table, width = Inf)
+cat("\nPRCC SE used:", prcc_se, "(n =", n_prcc, ", p = 3 controlled inputs)\n")
+
+show_checks(
+  # Paragraph 1: PRCC
+  check("3.5 p1", "PRCC program cost -0.9", -0.9, pr("cost"), 1),
+  check("3.5 p1", "PRCC untreated severity 0.7", 0.7, pr("severity"), 1),
+  check("3.5 p1", "PRCC damage slope 0.7", 0.7, pr("damage"), 1),
+  check("3.5 p1", "PRCC efficacy 0.6", 0.6, pr("efficacy"), 1),
+  check("3.5 p1", "cost has the strongest association (1 = true)", 1, as.numeric(prcc_table$input[1] == "cost"), 0),
+  check("3.5 p1", "CI width <= 0.01 for all inputs (1 = true)", 1, as.numeric(max(ci_width) <= 0.01), 0),
+
+  # Paragraph 2: Sobol
+  check("3.5 p2", "cost first order S = 0.57", 0.57, sb("cost", "first_order"), 2),
+  check("3.5 p2", "cost total order ST = 0.57", 0.57, sb("cost", "total_order"), 2),
+  check("3.5 p2", "severity S = 0.12", 0.12, sb("severity", "first_order"), 2),
+  check("3.5 p2", "severity ST = 0.19", 0.19, sb("severity", "total_order"), 2),
+  check("3.5 p2", "damage S = 0.12", 0.12, sb("damage", "first_order"), 2),
+  check("3.5 p2", "damage ST = 0.18", 0.18, sb("damage", "total_order"), 2),
+  check("3.5 p2", "efficacy S = 0.09", 0.09, sb("efficacy", "first_order"), 2),
+  check("3.5 p2", "efficacy ST = 0.15", 0.15, sb("efficacy", "total_order"), 2),
+  check("3.5 p2", "three biological inputs explain 33% (first order)", 33,
+        100 * sum(sobol_table$first_order[sobol_table$input %in% bio]), 0),
+  check("3.5 p2", "first-order indices sum to 0.91", 0.91, sum(sobol_table$first_order), 2),
+  check("3.5 p2", "about 9% from interactions", 9, 100 * (1 - sum(sobol_table$first_order)), 0),
+  check("3.5 p2", "ST - S < 0.08 for biological inputs (1 = true)", 1,
+        as.numeric(max(sobol_table$interaction[sobol_table$input %in% bio]) < 0.08), 0),
+  check("3.5 p2", "ST - S sum to more than 9% (1 = true)", 1,
+        as.numeric(sum(sobol_table$interaction) > 1 - sum(sobol_table$first_order)), 0)
+)
+```
+
 
 ## Model checks
 
@@ -1249,15 +1756,44 @@ p_s3 <- ggplot(re_df, aes(sample = slope)) +
   theme_paper()
 
 fig_s_diag <- p_s1 + p_s2 + p_s3
-ggsave("fig3/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
 
-write_csv(model_checks, "data3/model_checks.csv")
-write_csv(linearity, "data3/linearity_test.csv")
-write_csv(moderator_tests, "data3/moderator_tests.csv")
-write_csv(moderator_slopes, "data3/moderator_slopes.csv")
+write_csv(model_checks, "data/model_checks.csv")
+write_csv(linearity, "data/linearity_test.csv")
+write_csv(moderator_tests, "data/moderator_tests.csv")
+write_csv(moderator_slopes, "data/moderator_slopes.csv")
 
 fig_s_diag
 ```
+
+## Verification: Section 3.2, paragraph 1 (model assumptions)
+
+```{r check-model-assumptions}
+mc_get <- function(lbl) model_checks$value[model_checks$check == lbl]
+mt <- function(v, col) moderator_tests[[col]][moderator_tests$moderator == v]
+res_c <- diag_df$resid - mean(diag_df$resid)
+excess_kurtosis <- mean(res_c^4) / mean(res_c^2)^2 - 3   # > 0 means heavier tails than normal
+
+cat("Assumption checks:\n"); print(model_checks)
+cat("\nExcess kurtosis of scaled residuals:", round(excess_kurtosis, 2), "\n")
+cat("\nLinearity (quadratic term):\n"); print(linearity)
+cat("\nModerators of the slope (levels with fewer than 3 trials dropped):\n"); print(moderator_tests)
+print(moderator_slopes, n = Inf)
+
+show_checks(
+  check("3.2 p1", "residuals not normal (Shapiro p < 0.05; 1 = true)", 1,
+        as.numeric(mc_get("Shapiro-Wilk p, scaled residuals") < 0.05), 0),
+  check("3.2 p1", "residuals with heavier tails (excess kurtosis > 0; 1 = true)", 1, as.numeric(excess_kurtosis > 0), 0),
+  check("3.2 p1", "random intercepts consistent with normality (p > 0.05; 1 = true)", 1,
+        as.numeric(mc_get("Shapiro-Wilk p, random intercepts") > 0.05), 0),
+  check("3.2 p1", "random slopes consistent with normality (p > 0.05; 1 = true)", 1,
+        as.numeric(mc_get("Shapiro-Wilk p, random slopes") > 0.05), 0),
+  check("3.2 p1", "quadratic term P = 0.13", 0.13, linearity$p, 2),
+  check("3.2 p1", "slope among seasons P = 0.47", 0.47, mt("safra", "p"), 2),
+  check("3.2 p1", "slope among states P = 0.08", 0.08, mt("uf", "p"), 2)
+)
+```
+
 
 # Additional checks and sensitivity analyses
 
@@ -1286,8 +1822,8 @@ eff_by_program <- eff_prog |>
   group_by(trat) |>
   summarise(n = n(), mean_eff = mean(efficacy), sd_eff = sd(efficacy), .groups = "drop")
 
-write_csv(eff_tests, "data3/efficacy_program_season_tests.csv")
-write_csv(eff_by_program, "data3/efficacy_by_program.csv")
+write_csv(eff_tests, "data/efficacy_program_season_tests.csv")
+write_csv(eff_by_program, "data/efficacy_by_program.csv")
 ```
 
 ## Independence of the damage slope from S0 and efficacy
@@ -1339,11 +1875,28 @@ p_ind_b <- ggplot(slope_vs_inputs, aes(mean_eff, slope)) +
   labs(x = "Mean efficacy per trial", y = lab_slope, tag = "B") +
   theme_paper()
 
-ggsave("fig3/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
 
-write_csv(slope_vs_inputs, "data3/slope_vs_inputs_by_trial.csv")
-write_csv(slope_independence, "data3/slope_independence.csv")
+write_csv(slope_vs_inputs, "data/slope_vs_inputs_by_trial.csv")
+write_csv(slope_independence, "data/slope_independence.csv")
 ```
+
+## Verification: Section 2.7 (slope vs. efficacy and S0)
+
+```{r check-slope-independence}
+si <- function(v, col) slope_independence[[col]][slope_independence$variable == v]
+
+print(slope_independence, width = Inf)
+
+show_checks(
+  check("2.7", "slope vs mean efficacy: Spearman -0.05", -0.05, si("Mean efficacy", "spearman"), 2),
+  check("2.7", "slope vs mean efficacy: P = 0.77", 0.77, si("Mean efficacy", "spearman_p"), 2),
+  check("2.7", "slope vs S0: Spearman 0.49", 0.49, si("Untreated severity (S0)", "spearman"), 2),
+  check("2.7", "slope vs S0: P = 0.001", 0.001, si("Untreated severity (S0)", "spearman_p"), 3),
+  check("2.7", "39 trials in these correlations", 39, si("Untreated severity (S0)", "n_trials"), 0)
+)
+```
+
 
 ## Sensitivity: damage slope conditional on S0
 
@@ -1420,7 +1973,58 @@ slope_s0_test <- tibble(
   interaction = fixef(mc)[["sev_max:S0c"]]
 )
 
-write_csv(slope_s0_test, "data3/slope_s0_interaction_test.csv")
-write_csv(slope_by_s0, "data3/slope_by_s0.csv")
-write_csv(sens_slope_s0, "data3/sensitivity_slope_conditional_s0.csv")
+write_csv(slope_s0_test, "data/slope_s0_interaction_test.csv")
+write_csv(slope_by_s0, "data/slope_by_s0.csv")
+write_csv(sens_slope_s0, "data/sensitivity_slope_conditional_s0.csv")
+```
+
+## Verification: Section 2.7 (results recalculated with the slope conditional on S0)
+
+Section 2.7 says the main results were recalculated with the slope depending on S0, but Section 3 reports no numbers from it. These tables are what should be cited (main text or supplement).
+
+```{r check-slope-s0}
+cat("LRT for the severity x S0 interaction:\n"); print(slope_s0_test)
+cat("\nPopulation slope at S0 = 10, 30 and 50%:\n"); print(slope_by_s0)
+cat("\nMain vs conditional scenario:\n"); print(sens_slope_s0, width = Inf)
+```
+
+## Verification: Section 2.7 cost reference and Section 2.11 software
+
+```{r check-methods-software}
+show_checks(
+  check("2.7", "USD 170 / USD 0.70 per kg = about 240-260 kg/ha", 240, 170 / 0.70, -1)
+)
+
+software <- tibble(
+  item = c("R", "lme4", "MASS", "dplyr", "tidyr", "ggplot2"),
+  reported = c("4.5.2", "2.0-6", "7.3-65", "1.2.1", "1.3.2", "4.0.3"),
+  installed = c(
+    paste(R.version$major, R.version$minor, sep = "."),
+    as.character(packageVersion("lme4")), as.character(packageVersion("MASS")),
+    as.character(packageVersion("dplyr")), as.character(packageVersion("tidyr")),
+    as.character(packageVersion("ggplot2"))
+  )
+) |>
+  mutate(ok = reported == installed)
+
+print(software)
+
+# Packages also used by the code but not cited in Section 2.11
+sapply(c("readr", "patchwork", "ragg", "systemfonts", "scales"), function(p) as.character(packageVersion(p)))
+```
+
+# Verification summary
+
+All checks above in one table, saved to `data/verification_all.csv`. Rows with `ok = FALSE` need a look: either the text or the code must change.
+
+```{r check-summary}
+write_csv(verification, "data/verification_all.csv")
+
+cat("Checks:", nrow(verification),
+    "| OK:", sum(verification$ok, na.rm = TRUE),
+    "| To review:", sum(!verification$ok | is.na(verification$ok)), "\n\n")
+
+verification |>
+  filter(!ok | is.na(ok)) |>
+  print(n = Inf, width = Inf)
 ```
