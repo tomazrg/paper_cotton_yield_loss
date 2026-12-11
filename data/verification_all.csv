@@ -4,10 +4,10 @@ where,claim,reported,computed,ok
 2.1,14 municipalities,14,14,TRUE
 2.1,four blocks (fewest in any trial),4,4,TRUE
 2.1,four blocks (most in any trial),4,4,TRUE
-2.1,five fungicide programs in 2022/23,5,5,TRUE
-2.1,eight fungicide programs in 2023/24,8,8,TRUE
-2.1,nine fungicide programs in 2024/25,9,9,TRUE
-2.1,nine fungicide programs in 2025/26,9,9,TRUE
+2.1,five fungicide treatments in 2022/23,5,5,TRUE
+2.1,eight fungicide treatments in 2023/24,8,8,TRUE
+2.1,nine fungicide treatments in 2024/25,9,9,TRUE
+2.1,nine fungicide treatments in 2025/26,9,9,TRUE
 2.1,SAD ranges 1-53% (implies no plot above 53%),0,7,FALSE
 2.2,four trials excluded (yield or severity not recorded),4,4,TRUE
 2.2,53 trials after removing missing data,53,53,TRUE
@@ -132,10 +132,10 @@ Discussion,"at 20%, losses from 2%",2,2,TRUE
 Discussion,"at 20%, losses to 25%",25,25,TRUE
 2.6,n = 319 treatments,319,319,TRUE
 2.6,treatments from 39 trials,39,39,TRUE
-2.6,mean efficacy among programs from 0.35,0.35,0.35,TRUE
-2.6,mean efficacy among programs to 0.48,0.48,0.48,TRUE
-2.6,"programs explain about 5% of variance (R2, %)",5,5,TRUE
-2.6,"programs explain about 5% of variance (variance component, %)",5,4,FALSE
+2.6,mean efficacy among treatments from 0.35,0.35,0.35,TRUE
+2.6,mean efficacy among treatments to 0.48,0.48,0.48,TRUE
+2.6,"treatments explain about 5% of variance (R2, %)",5,5,TRUE
+2.6,"treatments explain about 5% of variance (variance component, %)",5,4,FALSE
 2.6,Spearman rho efficacy vs S0 = -0.3,-0.3,-0.3,TRUE
 2.6,"constraint to [0.01, 0.99] affected two treatments",2,2,TRUE
 2.6,logit intercept = 0.2,0.2,0.2,TRUE
@@ -184,8 +184,8 @@ Discussion,"at 20%, losses to 25%",25,25,TRUE
 3.3 p3,600 kg/ha: P = 0.3 at 60%,0.3,0.4,FALSE
 3.3 p3,P = 0.8 for 150 kg/ha at 26.5%,26.5,26.5,TRUE
 3.3 p3,P = 0.8 reached only by 150 kg/ha (1 = true),1,1,TRUE
-Abstract,programs reduced severity by 42% on average,42,42,TRUE
-Abstract,programs protected yield by about 10%,10,10,TRUE
+Abstract,treatments reduced severity by 42% on average,42,42,TRUE
+Abstract,treatments protected yield by about 10%,10,10,TRUE
 Abstract,150 kg/ha: even odds at 10% severity,10,10,TRUE
 Abstract,450 kg/ha: about 47% severity,47,46,FALSE
 2.8,"prior with one value per trial, 53 trials",53,53,TRUE
@@ -195,14 +195,14 @@ Abstract,450 kg/ha: about 47% severity,47,46,FALSE
 3.4 p1,EVPI close to zero below 45 kg/ha,45,30,FALSE
 3.4 p1,EVPI close to zero above 525 kg/ha,525,540,FALSE
 3.4 p1,maximum EVPI 66 kg/ha,66,66,TRUE
-3.4 p1,at a program cost of 315 kg/ha,315,315,TRUE
+3.4 p1,at a treatment cost of 315 kg/ha,315,315,TRUE
 3.4 p1,"mean untreated severity, all trials 23.4%",23.4,23.4,TRUE
 3.4 p1,"mean untreated severity, retained 27.0%",27,27,TRUE
 3.4 p1,CV all trials 0.6,0.6,0.6,TRUE
 3.4 p1,CV retained trials 0.4,0.4,0.5,FALSE
 3.4 p1,retained prior: max EVPI 51,51,51,TRUE
 3.4 p1,retained prior: at 360 kg/ha,360,360,TRUE
-3.4 p2,without information the program is not applied (0 = not applied),0,0,TRUE
+3.4 p2,without information the treatment is not applied (0 = not applied),0,0,TRUE
 3.4 p2,expected protection below the cost (1 = true),1,1,TRUE
 3.4 p2,decision unchanged in 43.2% of fields,43.2,43.2,TRUE
 3.4 p2,net return increased in 32.9% of fields,32.9,32.9,TRUE
@@ -218,7 +218,7 @@ Abstract,450 kg/ha: about 47% severity,47,46,FALSE
 3.4 p3,weaker damage: at 240 kg/ha,240,240,TRUE
 Abstract,information worth at most 66 kg/ha,66,66,TRUE
 Discussion,maximum EVPI 51 vs 66 (retained prior),51,51,TRUE
-3.5 p1,PRCC program cost -0.9,-0.9,-0.9,TRUE
+3.5 p1,PRCC treatment cost -0.9,-0.9,-0.9,TRUE
 3.5 p1,PRCC untreated severity 0.7,0.7,0.7,TRUE
 3.5 p1,PRCC damage slope 0.7,0.7,0.7,TRUE
 3.5 p1,PRCC efficacy 0.6,0.6,0.7,FALSE

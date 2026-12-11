@@ -67,8 +67,8 @@ lab_sev0   <- "Maximum severity in the untreated check (%)"
 lab_yield  <- expression(paste("Seed cotton yield (kg ", ha^-1, ")"))
 lab_att    <- expression(paste("Attainable yield (kg ", ha^-1, ")"))
 lab_abs    <- expression(paste("L (kg ", ha^-1, ")"))
-lab_gain   <- expression(paste("Yield protection from the spray program (kg ", ha^-1, ")"))
-lab_cost   <- expression(paste("Program cost (kg ", ha^-1, ")"))
+lab_gain   <- expression(paste("Yield protection from the spray treatment (kg ", ha^-1, ")"))
+lab_cost   <- expression(paste("Treatment cost (kg ", ha^-1, ")"))
 lab_return <- expression(paste("Expected net return (kg ", ha^-1, ")"))
 lab_evpi   <- expression(paste("EVPI for severity (kg ", ha^-1, ")"))
 lab_real   <- expression(paste("Realized information value (kg ", ha^-1, ")"))
@@ -255,10 +255,10 @@ show_checks(
   check("2.1", "14 municipalities", 14, n_distinct(trials_raw$municipio), 0),
   check("2.1", "four blocks (fewest in any trial)", 4, min(design$n_blocks), 0),
   check("2.1", "four blocks (most in any trial)", 4, max(design$n_blocks), 0),
-  check("2.1", "five fungicide programs in 2022/23", 5, prog_max("2022-23"), 0),
-  check("2.1", "eight fungicide programs in 2023/24", 8, prog_max("2023-24"), 0),
-  check("2.1", "nine fungicide programs in 2024/25", 9, prog_max("2024-25"), 0),
-  check("2.1", "nine fungicide programs in 2025/26", 9, prog_max("2025-26"), 0),
+  check("2.1", "five fungicide treatments in 2022/23", 5, prog_max("2022-23"), 0),
+  check("2.1", "eight fungicide treatments in 2023/24", 8, prog_max("2023-24"), 0),
+  check("2.1", "nine fungicide treatments in 2024/25", 9, prog_max("2024-25"), 0),
+  check("2.1", "nine fungicide treatments in 2025/26", 9, prog_max("2025-26"), 0),
   check("2.1", "SAD ranges 1-53% (implies no plot above 53%)", 0, scale_check$n_above_limit[1], 0),
   check("2.2", "four trials excluded (yield or severity not recorded)", 4, length(trials_dropped), 0),
   check("2.2", "53 trials after removing missing data", 53, n_distinct(plots$ensaio_id), 0),
@@ -957,7 +957,7 @@ show_checks(
 
 ## Break-even
 
-Yield protection in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.
+Yield protection in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and treatment cost.
 
 ```{r break-even}
 set.seed(2026)
@@ -1106,7 +1106,7 @@ prog <- treatments |>
   group_by(trat) |>
   summarise(n = n(), mean_eff = mean(efficacy), .groups = "drop")
 
-# Share of efficacy variance between programs: two ways (the article should say which one it used)
+# Share of efficacy variance between treatments: two ways (the article should say which one it used)
 r2_prog <- summary(lm(efficacy ~ factor(trat), data = treatments))$r.squared
 icc_fit <- lmer(efficacy ~ 1 + (1 | trat) + (1 | ensaio_id), data = mutate(treatments, trat = factor(trat)))
 vc <- as.data.frame(VarCorr(icc_fit))
@@ -1126,8 +1126,8 @@ big_gain_low <- filter(big_gain, sev_check < 15)
 
 cat("Efficacy by season (%):\n"); print(eff_season)
 cat("\nEfficacy by untreated-severity class (%):\n"); print(eff_class)
-cat("\nMean efficacy by program (trat):\n"); print(prog)
-cat("\nShare of efficacy variance between programs: R2 (lm) =", round(r2_prog, 3),
+cat("\nMean efficacy by treatment (trat):\n"); print(prog)
+cat("\nShare of efficacy variance between treatments: R2 (lm) =", round(r2_prog, 3),
     "| variance component (lmer) =", round(share_prog, 3), "\n")
 cat("\nLogit efficacy model and support:\n"); print(efficacy_dependence); print(efficacy_support)
 cat("\nSimulated yield protection at selected severities:\n")
@@ -1142,10 +1142,10 @@ show_checks(
   # Section 2.6
   check("2.6", "n = 319 treatments", 319, nrow(treatments), 0),
   check("2.6", "treatments from 39 trials", 39, n_distinct(treatments$ensaio_id), 0),
-  check("2.6", "mean efficacy among programs from 0.35", 0.35, min(prog$mean_eff), 2),
-  check("2.6", "mean efficacy among programs to 0.48", 0.48, max(prog$mean_eff), 2),
-  check("2.6", "programs explain about 5% of variance (R2, %)", 5, 100 * r2_prog, 0),
-  check("2.6", "programs explain about 5% of variance (variance component, %)", 5, 100 * share_prog, 0),
+  check("2.6", "mean efficacy among treatments from 0.35", 0.35, min(prog$mean_eff), 2),
+  check("2.6", "mean efficacy among treatments to 0.48", 0.48, max(prog$mean_eff), 2),
+  check("2.6", "treatments explain about 5% of variance (R2, %)", 5, 100 * r2_prog, 0),
+  check("2.6", "treatments explain about 5% of variance (variance component, %)", 5, 100 * share_prog, 0),
   check("2.6", "Spearman rho efficacy vs S0 = -0.3", -0.3, efficacy_dependence$spearman, 1),
   check("2.6", "constraint to [0.01, 0.99] affected two treatments", 2, efficacy_support$n_efficacy_lt_001, 0),
   check("2.6", "logit intercept = 0.2", 0.2, efficacy_dependence$logit_intercept, 1),
@@ -1204,8 +1204,8 @@ show_checks(
         as.numeric(all(is.na(be_thresholds$sev_p80[be_thresholds$cost != 150]))), 0),
 
   # Abstract and Discussion
-  check("Abstract", "programs reduced severity by 42% on average", 42, 100 * mean(treatments$efficacy), 0),
-  check("Abstract", "programs protected yield by about 10%", 10, mean(rel_gain), 0),
+  check("Abstract", "treatments reduced severity by 42% on average", 42, 100 * mean(treatments$efficacy), 0),
+  check("Abstract", "treatments protected yield by about 10%", 10, mean(rel_gain), 0),
   check("Abstract", "150 kg/ha: even odds at 10% severity", 10, be_t(150, "sev_p50"), 0),
   check("Abstract", "450 kg/ha: about 47% severity", 47, be_t(450, "sev_p50"), 0)
 )
@@ -1426,7 +1426,7 @@ show_checks(
   check("3.4 p1", "EVPI close to zero below 45 kg/ha", 45, evpi_low_end, 0),
   check("3.4 p1", "EVPI close to zero above 525 kg/ha", 525, evpi_high_end, 0),
   check("3.4 p1", "maximum EVPI 66 kg/ha", 66, vp("All trials", "max_evpi"), 0),
-  check("3.4 p1", "at a program cost of 315 kg/ha", 315, vp("All trials", "cost_at_max"), 0),
+  check("3.4 p1", "at a treatment cost of 315 kg/ha", 315, vp("All trials", "cost_at_max"), 0),
   check("3.4 p1", "mean untreated severity, all trials 23.4%", 23.4, vp("All trials", "mean_severity"), 1),
   check("3.4 p1", "mean untreated severity, retained 27.0%", 27.0, vp("Retained trials", "mean_severity"), 1),
   check("3.4 p1", "CV all trials 0.6", 0.6, cv(checks$S0), 1),
@@ -1435,7 +1435,7 @@ show_checks(
   check("3.4 p1", "retained prior: at 360 kg/ha", 360, vp("Retained trials", "cost_at_max"), 0),
 
   # Paragraph 2 (inset)
-  check("3.4 p2", "without information the program is not applied (0 = not applied)", 0, as.numeric(apply_without), 0),
+  check("3.4 p2", "without information the treatment is not applied (0 = not applied)", 0, as.numeric(apply_without), 0),
   check("3.4 p2", "expected protection below the cost (1 = true)", 1, as.numeric(mean_gain_all < ref_cost), 0),
   check("3.4 p2", "decision unchanged in 43.2% of fields", 43.2, 100 * realized_summary$p_zero, 1),
   check("3.4 p2", "net return increased in 32.9% of fields", 32.9, 100 * realized_summary$p_positive, 1),
@@ -1468,7 +1468,7 @@ gsa_inputs <- c(
   damage = "Damage slope",
   severity = "Untreated severity",
   efficacy = "Fungicide efficacy",
-  cost = "Program cost"
+  cost = "Treatment cost"
 )
 
 set.seed(2040)
@@ -1606,7 +1606,7 @@ cat("\nPRCC SE used:", prcc_se, "(n =", n_prcc, ", p = 3 controlled inputs)\n")
 
 show_checks(
   # Paragraph 1: PRCC
-  check("3.5 p1", "PRCC program cost -0.9", -0.9, pr("cost"), 1),
+  check("3.5 p1", "PRCC treatment cost -0.9", -0.9, pr("cost"), 1),
   check("3.5 p1", "PRCC untreated severity 0.7", 0.7, pr("severity"), 1),
   check("3.5 p1", "PRCC damage slope 0.7", 0.7, pr("damage"), 1),
   check("3.5 p1", "PRCC efficacy 0.6", 0.6, pr("efficacy"), 1),
@@ -1797,11 +1797,11 @@ show_checks(
 
 # Additional checks and sensitivity analyses
 
-## Efficacy: program and season
+## Efficacy: treatment and season
 
-Whether program and season explain efficacy beyond untreated severity (logit scale, trial as random intercept).
+Whether treatment and season explain efficacy beyond untreated severity (logit scale, trial as random intercept).
 
-```{r efficacy-program}
+```{r efficacy-treatment}
 eff_prog <- treatments |>
   mutate(
     logit_eff = qlogis(pmin(pmax(efficacy, 0.01), 0.99)),

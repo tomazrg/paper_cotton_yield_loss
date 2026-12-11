@@ -207,7 +207,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#additional-checks-and-sensitivity-analyses" id="toc-additional-checks-and-sensitivity-analyses" class="nav-link" data-scroll-target="#additional-checks-and-sensitivity-analyses">Additional checks and sensitivity analyses</a>
   <ul class="collapse">
-  <li><a href="#efficacy-program-and-season" id="toc-efficacy-program-and-season" class="nav-link" data-scroll-target="#efficacy-program-and-season">Efficacy: program and season</a></li>
+  <li><a href="#efficacy-treatment-and-season" id="toc-efficacy-treatment-and-season" class="nav-link" data-scroll-target="#efficacy-treatment-and-season">Efficacy: treatment and season</a></li>
   <li><a href="#independence-of-the-damage-slope-from-s0-and-efficacy" id="toc-independence-of-the-damage-slope-from-s0-and-efficacy" class="nav-link" data-scroll-target="#independence-of-the-damage-slope-from-s0-and-efficacy">Independence of the damage slope from S0 and efficacy</a></li>
   <li><a href="#verification-section-2.7-slope-vs.-efficacy-and-s0" id="toc-verification-section-2.7-slope-vs.-efficacy-and-s0" class="nav-link" data-scroll-target="#verification-section-2.7-slope-vs.-efficacy-and-s0">Verification: Section 2.7 (slope vs.&nbsp;efficacy and S0)</a></li>
   <li><a href="#sensitivity-damage-slope-conditional-on-s0" id="toc-sensitivity-damage-slope-conditional-on-s0" class="nav-link" data-scroll-target="#sensitivity-damage-slope-conditional-on-s0">Sensitivity: damage slope conditional on S0</a></li>
@@ -290,8 +290,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>lab_yield  <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Seed cotton yield (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
 <span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>lab_att    <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Attainable yield (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
 <span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>lab_abs    <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"L (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>lab_gain   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Yield protection from the spray program (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>lab_cost   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Program cost (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>lab_gain   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Yield protection from the spray treatment (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>lab_cost   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Treatment cost (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
 <span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>lab_return <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Expected net return (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
 <span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>lab_evpi   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"EVPI for severity (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
 <span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>lab_real   <span class="ot">&lt;-</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">"Realized information value (kg "</span>, ha<span class="sc">^-</span><span class="dv">1</span>, <span class="st">")"</span>))</span>
@@ -568,10 +568,10 @@ Plots above the 53% limit of the diagrammatic scale:</code></pre>
 <span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"14 municipalities"</span>, <span class="dv">14</span>, <span class="fu">n_distinct</span>(trials_raw<span class="sc">$</span>municipio), <span class="dv">0</span>),</span>
 <span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"four blocks (fewest in any trial)"</span>, <span class="dv">4</span>, <span class="fu">min</span>(design<span class="sc">$</span>n_blocks), <span class="dv">0</span>),</span>
 <span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"four blocks (most in any trial)"</span>, <span class="dv">4</span>, <span class="fu">max</span>(design<span class="sc">$</span>n_blocks), <span class="dv">0</span>),</span>
-<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"five fungicide programs in 2022/23"</span>, <span class="dv">5</span>, <span class="fu">prog_max</span>(<span class="st">"2022-23"</span>), <span class="dv">0</span>),</span>
-<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"eight fungicide programs in 2023/24"</span>, <span class="dv">8</span>, <span class="fu">prog_max</span>(<span class="st">"2023-24"</span>), <span class="dv">0</span>),</span>
-<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"nine fungicide programs in 2024/25"</span>, <span class="dv">9</span>, <span class="fu">prog_max</span>(<span class="st">"2024-25"</span>), <span class="dv">0</span>),</span>
-<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"nine fungicide programs in 2025/26"</span>, <span class="dv">9</span>, <span class="fu">prog_max</span>(<span class="st">"2025-26"</span>), <span class="dv">0</span>),</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"five fungicide treatments in 2022/23"</span>, <span class="dv">5</span>, <span class="fu">prog_max</span>(<span class="st">"2022-23"</span>), <span class="dv">0</span>),</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"eight fungicide treatments in 2023/24"</span>, <span class="dv">8</span>, <span class="fu">prog_max</span>(<span class="st">"2023-24"</span>), <span class="dv">0</span>),</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"nine fungicide treatments in 2024/25"</span>, <span class="dv">9</span>, <span class="fu">prog_max</span>(<span class="st">"2024-25"</span>), <span class="dv">0</span>),</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"nine fungicide treatments in 2025/26"</span>, <span class="dv">9</span>, <span class="fu">prog_max</span>(<span class="st">"2025-26"</span>), <span class="dv">0</span>),</span>
 <span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.1"</span>, <span class="st">"SAD ranges 1-53% (implies no plot above 53%)"</span>, <span class="dv">0</span>, scale_check<span class="sc">$</span>n_above_limit[<span class="dv">1</span>], <span class="dv">0</span>),</span>
 <span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.2"</span>, <span class="st">"four trials excluded (yield or severity not recorded)"</span>, <span class="dv">4</span>, <span class="fu">length</span>(trials_dropped), <span class="dv">0</span>),</span>
 <span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.2"</span>, <span class="st">"53 trials after removing missing data"</span>, <span class="dv">53</span>, <span class="fu">n_distinct</span>(plots<span class="sc">$</span>ensaio_id), <span class="dv">0</span>),</span>
@@ -588,10 +588,10 @@ Plots above the 53% limit of the diagrammatic scale:</code></pre>
  3 2.1      14 municipalities                                           14
  4 2.1      four blocks (fewest in any trial)                            4
  5 2.1      four blocks (most in any trial)                              4
- 6 2.1      five fungicide programs in 2022/23                           5
- 7 2.1      eight fungicide programs in 2023/24                          8
- 8 2.1      nine fungicide programs in 2024/25                           9
- 9 2.1      nine fungicide programs in 2025/26                           9
+ 6 2.1      five fungicide treatments in 2022/23                         5
+ 7 2.1      eight fungicide treatments in 2023/24                        8
+ 8 2.1      nine fungicide treatments in 2024/25                         9
+ 9 2.1      nine fungicide treatments in 2025/26                         9
 10 2.1      SAD ranges 1-53% (implies no plot above 53%)                 0
 11 2.2      four trials excluded (yield or severity not recorded)        4
 12 2.2      53 trials after removing missing data                       53
@@ -1738,7 +1738,7 @@ All trials minus beta scenario (medians, by threshold):</code></pre>
 <h1>Fungicide profitability</h1>
 <section id="break-even" class="level2">
 <h2 class="anchored" data-anchor-id="break-even">Break-even</h2>
-<p>Yield protection in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and program cost.</p>
+<p>Yield protection in a new field, G = −b C S0, from 50,000 draws of damage slope and efficacy conditional on S0. The same efficacy quantile is used across severities. Break-even probability is P(G ≥ K) over grids of untreated severity and treatment cost.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb83"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb83-1"><a href="#cb83-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
 <span id="cb83-2"><a href="#cb83-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1891,7 +1891,7 @@ All trials minus beta scenario (medians, by threshold):</code></pre>
 <span id="cb86-15"><a href="#cb86-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(trat) <span class="sc">|&gt;</span></span>
 <span id="cb86-16"><a href="#cb86-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(), <span class="at">mean_eff =</span> <span class="fu">mean</span>(efficacy), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
 <span id="cb86-17"><a href="#cb86-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb86-18"><a href="#cb86-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Share of efficacy variance between programs: two ways (the article should say which one it used)</span></span>
+<span id="cb86-18"><a href="#cb86-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Share of efficacy variance between treatments: two ways (the article should say which one it used)</span></span>
 <span id="cb86-19"><a href="#cb86-19" aria-hidden="true" tabindex="-1"></a>r2_prog <span class="ot">&lt;-</span> <span class="fu">summary</span>(<span class="fu">lm</span>(efficacy <span class="sc">~</span> <span class="fu">factor</span>(trat), <span class="at">data =</span> treatments))<span class="sc">$</span>r.squared</span>
 <span id="cb86-20"><a href="#cb86-20" aria-hidden="true" tabindex="-1"></a>icc_fit <span class="ot">&lt;-</span> <span class="fu">lmer</span>(efficacy <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> trat) <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> ensaio_id), <span class="at">data =</span> <span class="fu">mutate</span>(treatments, <span class="at">trat =</span> <span class="fu">factor</span>(trat)))</span>
 <span id="cb86-21"><a href="#cb86-21" aria-hidden="true" tabindex="-1"></a>vc <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">VarCorr</span>(icc_fit))</span>
@@ -1936,10 +1936,10 @@ Efficacy by untreated-severity class (%):</code></pre>
 3 (25,35]    64        8       41.2     41.0
 4 (35,60]    97       11       33.5     32.6</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb92"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Mean efficacy by program (trat):</span><span class="sc">\n</span><span class="st">"</span>); <span class="fu">print</span>(prog)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb92"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Mean efficacy by treatment (trat):</span><span class="sc">\n</span><span class="st">"</span>); <span class="fu">print</span>(prog)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-Mean efficacy by program (trat):</code></pre>
+Mean efficacy by treatment (trat):</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 9 × 3
@@ -1955,11 +1955,11 @@ Mean efficacy by program (trat):</code></pre>
 8     9    33    0.463
 9    10    23    0.478</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb95"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Share of efficacy variance between programs: R2 (lm) ="</span>, <span class="fu">round</span>(r2_prog, <span class="dv">3</span>),</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb95"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Share of efficacy variance between treatments: R2 (lm) ="</span>, <span class="fu">round</span>(r2_prog, <span class="dv">3</span>),</span>
 <span id="cb95-2"><a href="#cb95-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"| variance component (lmer) ="</span>, <span class="fu">round</span>(share_prog, <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-Share of efficacy variance between programs: R2 (lm) = 0.047 | variance component (lmer) = 0.036 </code></pre>
+Share of efficacy variance between treatments: R2 (lm) = 0.047 | variance component (lmer) = 0.036 </code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb97"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb97-1"><a href="#cb97-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Logit efficacy model and support:</span><span class="sc">\n</span><span class="st">"</span>); <span class="fu">print</span>(efficacy_dependence); <span class="fu">print</span>(efficacy_support)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -2100,10 +2100,10 @@ Break-even thresholds and unconditional break-even:</code></pre>
 <span id="cb120-2"><a href="#cb120-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Section 2.6</span></span>
 <span id="cb120-3"><a href="#cb120-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"n = 319 treatments"</span>, <span class="dv">319</span>, <span class="fu">nrow</span>(treatments), <span class="dv">0</span>),</span>
 <span id="cb120-4"><a href="#cb120-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"treatments from 39 trials"</span>, <span class="dv">39</span>, <span class="fu">n_distinct</span>(treatments<span class="sc">$</span>ensaio_id), <span class="dv">0</span>),</span>
-<span id="cb120-5"><a href="#cb120-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"mean efficacy among programs from 0.35"</span>, <span class="fl">0.35</span>, <span class="fu">min</span>(prog<span class="sc">$</span>mean_eff), <span class="dv">2</span>),</span>
-<span id="cb120-6"><a href="#cb120-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"mean efficacy among programs to 0.48"</span>, <span class="fl">0.48</span>, <span class="fu">max</span>(prog<span class="sc">$</span>mean_eff), <span class="dv">2</span>),</span>
-<span id="cb120-7"><a href="#cb120-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"programs explain about 5% of variance (R2, %)"</span>, <span class="dv">5</span>, <span class="dv">100</span> <span class="sc">*</span> r2_prog, <span class="dv">0</span>),</span>
-<span id="cb120-8"><a href="#cb120-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"programs explain about 5% of variance (variance component, %)"</span>, <span class="dv">5</span>, <span class="dv">100</span> <span class="sc">*</span> share_prog, <span class="dv">0</span>),</span>
+<span id="cb120-5"><a href="#cb120-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"mean efficacy among treatments from 0.35"</span>, <span class="fl">0.35</span>, <span class="fu">min</span>(prog<span class="sc">$</span>mean_eff), <span class="dv">2</span>),</span>
+<span id="cb120-6"><a href="#cb120-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"mean efficacy among treatments to 0.48"</span>, <span class="fl">0.48</span>, <span class="fu">max</span>(prog<span class="sc">$</span>mean_eff), <span class="dv">2</span>),</span>
+<span id="cb120-7"><a href="#cb120-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"treatments explain about 5% of variance (R2, %)"</span>, <span class="dv">5</span>, <span class="dv">100</span> <span class="sc">*</span> r2_prog, <span class="dv">0</span>),</span>
+<span id="cb120-8"><a href="#cb120-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"treatments explain about 5% of variance (variance component, %)"</span>, <span class="dv">5</span>, <span class="dv">100</span> <span class="sc">*</span> share_prog, <span class="dv">0</span>),</span>
 <span id="cb120-9"><a href="#cb120-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"Spearman rho efficacy vs S0 = -0.3"</span>, <span class="sc">-</span><span class="fl">0.3</span>, efficacy_dependence<span class="sc">$</span>spearman, <span class="dv">1</span>),</span>
 <span id="cb120-10"><a href="#cb120-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"constraint to [0.01, 0.99] affected two treatments"</span>, <span class="dv">2</span>, efficacy_support<span class="sc">$</span>n_efficacy_lt_001, <span class="dv">0</span>),</span>
 <span id="cb120-11"><a href="#cb120-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"2.6"</span>, <span class="st">"logit intercept = 0.2"</span>, <span class="fl">0.2</span>, efficacy_dependence<span class="sc">$</span>logit_intercept, <span class="dv">1</span>),</span>
@@ -2162,73 +2162,73 @@ Break-even thresholds and unconditional break-even:</code></pre>
 <span id="cb120-64"><a href="#cb120-64" aria-hidden="true" tabindex="-1"></a>        <span class="fu">as.numeric</span>(<span class="fu">all</span>(<span class="fu">is.na</span>(be_thresholds<span class="sc">$</span>sev_p80[be_thresholds<span class="sc">$</span>cost <span class="sc">!=</span> <span class="dv">150</span>]))), <span class="dv">0</span>),</span>
 <span id="cb120-65"><a href="#cb120-65" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb120-66"><a href="#cb120-66" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Abstract and Discussion</span></span>
-<span id="cb120-67"><a href="#cb120-67" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"programs reduced severity by 42% on average"</span>, <span class="dv">42</span>, <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(treatments<span class="sc">$</span>efficacy), <span class="dv">0</span>),</span>
-<span id="cb120-68"><a href="#cb120-68" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"programs protected yield by about 10%"</span>, <span class="dv">10</span>, <span class="fu">mean</span>(rel_gain), <span class="dv">0</span>),</span>
+<span id="cb120-67"><a href="#cb120-67" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"treatments reduced severity by 42% on average"</span>, <span class="dv">42</span>, <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(treatments<span class="sc">$</span>efficacy), <span class="dv">0</span>),</span>
+<span id="cb120-68"><a href="#cb120-68" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"treatments protected yield by about 10%"</span>, <span class="dv">10</span>, <span class="fu">mean</span>(rel_gain), <span class="dv">0</span>),</span>
 <span id="cb120-69"><a href="#cb120-69" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"150 kg/ha: even odds at 10% severity"</span>, <span class="dv">10</span>, <span class="fu">be_t</span>(<span class="dv">150</span>, <span class="st">"sev_p50"</span>), <span class="dv">0</span>),</span>
 <span id="cb120-70"><a href="#cb120-70" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"Abstract"</span>, <span class="st">"450 kg/ha: about 47% severity"</span>, <span class="dv">47</span>, <span class="fu">be_t</span>(<span class="dv">450</span>, <span class="st">"sev_p50"</span>), <span class="dv">0</span>)</span>
 <span id="cb120-71"><a href="#cb120-71" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 58 × 5
-   where    claim                                                        
-   &lt;chr&gt;    &lt;chr&gt;                                                        
- 1 2.6      n = 319 treatments                                           
- 2 2.6      treatments from 39 trials                                    
- 3 2.6      mean efficacy among programs from 0.35                       
- 4 2.6      mean efficacy among programs to 0.48                         
- 5 2.6      programs explain about 5% of variance (R2, %)                
- 6 2.6      programs explain about 5% of variance (variance component, %)
- 7 2.6      Spearman rho efficacy vs S0 = -0.3                           
- 8 2.6      constraint to [0.01, 0.99] affected two treatments           
- 9 2.6      logit intercept = 0.2                                        
-10 2.6      logit slope = -0.02 per p.p.                                 
-11 2.6      logit slope SE = 0.004                                       
-12 2.6      S0 range from 8.3%                                           
-13 2.6      S0 range to 58.3%                                            
-14 2.6      only four trials with S0 above 45%                           
-15 3.3 p1   efficacy mean 42%                                            
-16 3.3 p1   efficacy median 41%                                          
-17 3.3 p1   efficacy min 0%                                              
-18 3.3 p1   efficacy max 92%                                             
-19 3.3 p1   efficacy in first three seasons 38%                          
-20 3.3 p1   efficacy in 2025/26 49%                                      
-21 3.3 p1   two treatments above their check                             
-22 3.3 p1   median efficacy 5-15% class                                  
-23 3.3 p1   median efficacy 15-25% class                                 
-24 3.3 p1   median efficacy 25-35% class                                 
-25 3.3 p1   median efficacy 35-60% class                                 
-26 3.3 p1   Spearman rho efficacy vs S0 = -0.3                           
-27 3.3 p1   simulated median protection 276 at 20%                       
-28 3.3 p1   simulated 10th percentile 67.5 at 20%                        
-29 3.3 p1   simulated 90th percentile 588 at 20%                         
-30 3.3 p1   simulated median protection 472.5 at 60%                     
-31 3.3 p1   simulated 10th percentile 102 at 60%                         
-32 3.3 p1   simulated 90th percentile 1,162 at 60%                       
-33 3.3 p1   observed median 265.5 (5-15%)                                
-34 3.3 p1   observed median 403.5 (15-25%)                               
-35 3.3 p1   observed median 351 (25-35%)                                 
-36 3.3 p1   observed median 351 (35-60%)                                 
-37 3.3 p1   24 of 319 treatments below the check                         
-38 3.3 p1   protection &gt; 900 in low-severity trials, S0 from 9.3%        
-39 3.3 p1   protection &gt; 900 in low-severity trials, S0 to 14.0%         
-40 3.3 p2   severity reduction explains 87.6%                            
-41 3.3 p2   81.0% with trial-specific slopes                             
-42 3.3 p2   slope 23.4 kg/ha per p.p. of reduction                       
-43 3.3 p2   slope SE = 3                                                 
-44 3.3 p2   intercept 172.5 kg/ha                                        
-45 3.3 p2   intercept SE = 55.5                                          
-46 3.3 p2   yield increase 9.7% on average                               
-47 3.3 p2   yield increase median 8.0%                                   
-48 3.3 p3   P = 0.5 at 10.0% for 150 kg/ha                               
-49 3.3 p3   P = 0.5 at 22.5% for 300 kg/ha                               
-50 3.3 p3   P = 0.5 at 46.5% for 450 kg/ha                               
-51 3.3 p3   600 kg/ha never reaches P = 0.5 (1 = true)                   
-52 3.3 p3   600 kg/ha: P = 0.3 at 60%                                    
-53 3.3 p3   P = 0.8 for 150 kg/ha at 26.5%                               
-54 3.3 p3   P = 0.8 reached only by 150 kg/ha (1 = true)                 
-55 Abstract programs reduced severity by 42% on average                  
-56 Abstract programs protected yield by about 10%                        
-57 Abstract 150 kg/ha: even odds at 10% severity                         
-58 Abstract 450 kg/ha: about 47% severity                                
+   where    claim                                                          
+   &lt;chr&gt;    &lt;chr&gt;                                                          
+ 1 2.6      n = 319 treatments                                             
+ 2 2.6      treatments from 39 trials                                      
+ 3 2.6      mean efficacy among treatments from 0.35                       
+ 4 2.6      mean efficacy among treatments to 0.48                         
+ 5 2.6      treatments explain about 5% of variance (R2, %)                
+ 6 2.6      treatments explain about 5% of variance (variance component, %)
+ 7 2.6      Spearman rho efficacy vs S0 = -0.3                             
+ 8 2.6      constraint to [0.01, 0.99] affected two treatments             
+ 9 2.6      logit intercept = 0.2                                          
+10 2.6      logit slope = -0.02 per p.p.                                   
+11 2.6      logit slope SE = 0.004                                         
+12 2.6      S0 range from 8.3%                                             
+13 2.6      S0 range to 58.3%                                              
+14 2.6      only four trials with S0 above 45%                             
+15 3.3 p1   efficacy mean 42%                                              
+16 3.3 p1   efficacy median 41%                                            
+17 3.3 p1   efficacy min 0%                                                
+18 3.3 p1   efficacy max 92%                                               
+19 3.3 p1   efficacy in first three seasons 38%                            
+20 3.3 p1   efficacy in 2025/26 49%                                        
+21 3.3 p1   two treatments above their check                               
+22 3.3 p1   median efficacy 5-15% class                                    
+23 3.3 p1   median efficacy 15-25% class                                   
+24 3.3 p1   median efficacy 25-35% class                                   
+25 3.3 p1   median efficacy 35-60% class                                   
+26 3.3 p1   Spearman rho efficacy vs S0 = -0.3                             
+27 3.3 p1   simulated median protection 276 at 20%                         
+28 3.3 p1   simulated 10th percentile 67.5 at 20%                          
+29 3.3 p1   simulated 90th percentile 588 at 20%                           
+30 3.3 p1   simulated median protection 472.5 at 60%                       
+31 3.3 p1   simulated 10th percentile 102 at 60%                           
+32 3.3 p1   simulated 90th percentile 1,162 at 60%                         
+33 3.3 p1   observed median 265.5 (5-15%)                                  
+34 3.3 p1   observed median 403.5 (15-25%)                                 
+35 3.3 p1   observed median 351 (25-35%)                                   
+36 3.3 p1   observed median 351 (35-60%)                                   
+37 3.3 p1   24 of 319 treatments below the check                           
+38 3.3 p1   protection &gt; 900 in low-severity trials, S0 from 9.3%          
+39 3.3 p1   protection &gt; 900 in low-severity trials, S0 to 14.0%           
+40 3.3 p2   severity reduction explains 87.6%                              
+41 3.3 p2   81.0% with trial-specific slopes                               
+42 3.3 p2   slope 23.4 kg/ha per p.p. of reduction                         
+43 3.3 p2   slope SE = 3                                                   
+44 3.3 p2   intercept 172.5 kg/ha                                          
+45 3.3 p2   intercept SE = 55.5                                            
+46 3.3 p2   yield increase 9.7% on average                                 
+47 3.3 p2   yield increase median 8.0%                                     
+48 3.3 p3   P = 0.5 at 10.0% for 150 kg/ha                                 
+49 3.3 p3   P = 0.5 at 22.5% for 300 kg/ha                                 
+50 3.3 p3   P = 0.5 at 46.5% for 450 kg/ha                                 
+51 3.3 p3   600 kg/ha never reaches P = 0.5 (1 = true)                     
+52 3.3 p3   600 kg/ha: P = 0.3 at 60%                                      
+53 3.3 p3   P = 0.8 for 150 kg/ha at 26.5%                                 
+54 3.3 p3   P = 0.8 reached only by 150 kg/ha (1 = true)                   
+55 Abstract treatments reduced severity by 42% on average                  
+56 Abstract treatments protected yield by about 10%                        
+57 Abstract 150 kg/ha: even odds at 10% severity                           
+58 Abstract 450 kg/ha: about 47% severity                                  
    reported computed ok   
       &lt;dbl&gt;    &lt;dbl&gt; &lt;lgl&gt;
  1  319      319     TRUE 
@@ -2586,7 +2586,7 @@ Realized value of information:</code></pre>
 <span id="cb143-9"><a href="#cb143-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"EVPI close to zero below 45 kg/ha"</span>, <span class="dv">45</span>, evpi_low_end, <span class="dv">0</span>),</span>
 <span id="cb143-10"><a href="#cb143-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"EVPI close to zero above 525 kg/ha"</span>, <span class="dv">525</span>, evpi_high_end, <span class="dv">0</span>),</span>
 <span id="cb143-11"><a href="#cb143-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"maximum EVPI 66 kg/ha"</span>, <span class="dv">66</span>, <span class="fu">vp</span>(<span class="st">"All trials"</span>, <span class="st">"max_evpi"</span>), <span class="dv">0</span>),</span>
-<span id="cb143-12"><a href="#cb143-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"at a program cost of 315 kg/ha"</span>, <span class="dv">315</span>, <span class="fu">vp</span>(<span class="st">"All trials"</span>, <span class="st">"cost_at_max"</span>), <span class="dv">0</span>),</span>
+<span id="cb143-12"><a href="#cb143-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"at a treatment cost of 315 kg/ha"</span>, <span class="dv">315</span>, <span class="fu">vp</span>(<span class="st">"All trials"</span>, <span class="st">"cost_at_max"</span>), <span class="dv">0</span>),</span>
 <span id="cb143-13"><a href="#cb143-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"mean untreated severity, all trials 23.4%"</span>, <span class="fl">23.4</span>, <span class="fu">vp</span>(<span class="st">"All trials"</span>, <span class="st">"mean_severity"</span>), <span class="dv">1</span>),</span>
 <span id="cb143-14"><a href="#cb143-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"mean untreated severity, retained 27.0%"</span>, <span class="fl">27.0</span>, <span class="fu">vp</span>(<span class="st">"Retained trials"</span>, <span class="st">"mean_severity"</span>), <span class="dv">1</span>),</span>
 <span id="cb143-15"><a href="#cb143-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"CV all trials 0.6"</span>, <span class="fl">0.6</span>, <span class="fu">cv</span>(checks<span class="sc">$</span>S0), <span class="dv">1</span>),</span>
@@ -2595,7 +2595,7 @@ Realized value of information:</code></pre>
 <span id="cb143-18"><a href="#cb143-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p1"</span>, <span class="st">"retained prior: at 360 kg/ha"</span>, <span class="dv">360</span>, <span class="fu">vp</span>(<span class="st">"Retained trials"</span>, <span class="st">"cost_at_max"</span>), <span class="dv">0</span>),</span>
 <span id="cb143-19"><a href="#cb143-19" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb143-20"><a href="#cb143-20" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Paragraph 2 (inset)</span></span>
-<span id="cb143-21"><a href="#cb143-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p2"</span>, <span class="st">"without information the program is not applied (0 = not applied)"</span>, <span class="dv">0</span>, <span class="fu">as.numeric</span>(apply_without), <span class="dv">0</span>),</span>
+<span id="cb143-21"><a href="#cb143-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p2"</span>, <span class="st">"without information the treatment is not applied (0 = not applied)"</span>, <span class="dv">0</span>, <span class="fu">as.numeric</span>(apply_without), <span class="dv">0</span>),</span>
 <span id="cb143-22"><a href="#cb143-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p2"</span>, <span class="st">"expected protection below the cost (1 = true)"</span>, <span class="dv">1</span>, <span class="fu">as.numeric</span>(mean_gain_all <span class="sc">&lt;</span> ref_cost), <span class="dv">0</span>),</span>
 <span id="cb143-23"><a href="#cb143-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p2"</span>, <span class="st">"decision unchanged in 43.2% of fields"</span>, <span class="fl">43.2</span>, <span class="dv">100</span> <span class="sc">*</span> realized_summary<span class="sc">$</span>p_zero, <span class="dv">1</span>),</span>
 <span id="cb143-24"><a href="#cb143-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.4 p2"</span>, <span class="st">"net return increased in 32.9% of fields"</span>, <span class="fl">32.9</span>, <span class="dv">100</span> <span class="sc">*</span> realized_summary<span class="sc">$</span>p_positive, <span class="dv">1</span>),</span>
@@ -2618,38 +2618,38 @@ Realized value of information:</code></pre>
 <span id="cb143-41"><a href="#cb143-41" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 30 × 5
-   where      claim                                                           
-   &lt;chr&gt;      &lt;chr&gt;                                                           
- 1 2.8        prior with one value per trial, 53 trials                       
- 2 2.8        alternative prior with 39 retained trials                       
- 3 3.4 p1     expected protection without information 312                     
- 4 3.4 p1     with information, return positive up to ~555                    
- 5 3.4 p1     EVPI close to zero below 45 kg/ha                               
- 6 3.4 p1     EVPI close to zero above 525 kg/ha                              
- 7 3.4 p1     maximum EVPI 66 kg/ha                                           
- 8 3.4 p1     at a program cost of 315 kg/ha                                  
- 9 3.4 p1     mean untreated severity, all trials 23.4%                       
-10 3.4 p1     mean untreated severity, retained 27.0%                         
-11 3.4 p1     CV all trials 0.6                                               
-12 3.4 p1     CV retained trials 0.4                                          
-13 3.4 p1     retained prior: max EVPI 51                                     
-14 3.4 p1     retained prior: at 360 kg/ha                                    
-15 3.4 p2     without information the program is not applied (0 = not applied)
-16 3.4 p2     expected protection below the cost (1 = true)                   
-17 3.4 p2     decision unchanged in 43.2% of fields                           
-18 3.4 p2     net return increased in 32.9% of fields                         
-19 3.4 p2     increase up to 2,610 kg/ha                                      
-20 3.4 p2     net return reduced in 24.0% of fields                           
-21 3.4 p2     reduction up to 1,125 kg/ha                                     
-22 3.4 p3     stronger damage slope 41.2                                      
-23 3.4 p3     weaker damage slope 26.1                                        
-24 3.4 p3     same weaker limit written as 26.0 in Section 3.1                
-25 3.4 p3     stronger damage: max EVPI 79.5                                  
-26 3.4 p3     stronger damage: at 375 kg/ha                                   
-27 3.4 p3     weaker damage: max EVPI 51                                      
-28 3.4 p3     weaker damage: at 240 kg/ha                                     
-29 Abstract   information worth at most 66 kg/ha                              
-30 Discussion maximum EVPI 51 vs 66 (retained prior)                          
+   where      claim                                                             
+   &lt;chr&gt;      &lt;chr&gt;                                                             
+ 1 2.8        prior with one value per trial, 53 trials                         
+ 2 2.8        alternative prior with 39 retained trials                         
+ 3 3.4 p1     expected protection without information 312                       
+ 4 3.4 p1     with information, return positive up to ~555                      
+ 5 3.4 p1     EVPI close to zero below 45 kg/ha                                 
+ 6 3.4 p1     EVPI close to zero above 525 kg/ha                                
+ 7 3.4 p1     maximum EVPI 66 kg/ha                                             
+ 8 3.4 p1     at a treatment cost of 315 kg/ha                                  
+ 9 3.4 p1     mean untreated severity, all trials 23.4%                         
+10 3.4 p1     mean untreated severity, retained 27.0%                           
+11 3.4 p1     CV all trials 0.6                                                 
+12 3.4 p1     CV retained trials 0.4                                            
+13 3.4 p1     retained prior: max EVPI 51                                       
+14 3.4 p1     retained prior: at 360 kg/ha                                      
+15 3.4 p2     without information the treatment is not applied (0 = not applied)
+16 3.4 p2     expected protection below the cost (1 = true)                     
+17 3.4 p2     decision unchanged in 43.2% of fields                             
+18 3.4 p2     net return increased in 32.9% of fields                           
+19 3.4 p2     increase up to 2,610 kg/ha                                        
+20 3.4 p2     net return reduced in 24.0% of fields                             
+21 3.4 p2     reduction up to 1,125 kg/ha                                       
+22 3.4 p3     stronger damage slope 41.2                                        
+23 3.4 p3     weaker damage slope 26.1                                          
+24 3.4 p3     same weaker limit written as 26.0 in Section 3.1                  
+25 3.4 p3     stronger damage: max EVPI 79.5                                    
+26 3.4 p3     stronger damage: at 375 kg/ha                                     
+27 3.4 p3     weaker damage: max EVPI 51                                        
+28 3.4 p3     weaker damage: at 240 kg/ha                                       
+29 Abstract   information worth at most 66 kg/ha                                
+30 Discussion maximum EVPI 51 vs 66 (retained prior)                            
    reported computed ok   
       &lt;dbl&gt;    &lt;dbl&gt; &lt;lgl&gt;
  1     53       53   TRUE 
@@ -2694,7 +2694,7 @@ Realized value of information:</code></pre>
 <span id="cb145-2"><a href="#cb145-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">damage =</span> <span class="st">"Damage slope"</span>,</span>
 <span id="cb145-3"><a href="#cb145-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">severity =</span> <span class="st">"Untreated severity"</span>,</span>
 <span id="cb145-4"><a href="#cb145-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">efficacy =</span> <span class="st">"Fungicide efficacy"</span>,</span>
-<span id="cb145-5"><a href="#cb145-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">cost =</span> <span class="st">"Program cost"</span></span>
+<span id="cb145-5"><a href="#cb145-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">cost =</span> <span class="st">"Treatment cost"</span></span>
 <span id="cb145-6"><a href="#cb145-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb145-7"><a href="#cb145-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb145-8"><a href="#cb145-8" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2040</span>)</span>
@@ -2820,7 +2820,7 @@ Realized value of information:</code></pre>
 <div class="cell-output-display">
 <div data-pagedtable="false">
   <script data-pagedtable-source="" type="application/json">
-{"columns":[{"label":["input"],"name":[1],"type":["chr"],"align":["left"]},{"label":["label"],"name":[2],"type":["chr"],"align":["left"]},{"label":["first_order"],"name":[3],"type":["dbl"],"align":["right"]},{"label":["total_order"],"name":[4],"type":["dbl"],"align":["right"]},{"label":["interaction"],"name":[5],"type":["dbl"],"align":["right"]}],"data":[{"1":"cost","2":"Program cost","3":"0.57","4":"0.57","5":"0.00"},{"1":"severity","2":"Untreated severity","3":"0.12","4":"0.19","5":"0.07"},{"1":"damage","2":"Damage slope","3":"0.12","4":"0.18","5":"0.06"},{"1":"efficacy","2":"Fungicide efficacy","3":"0.09","4":"0.15","5":"0.06"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+{"columns":[{"label":["input"],"name":[1],"type":["chr"],"align":["left"]},{"label":["label"],"name":[2],"type":["chr"],"align":["left"]},{"label":["first_order"],"name":[3],"type":["dbl"],"align":["right"]},{"label":["total_order"],"name":[4],"type":["dbl"],"align":["right"]},{"label":["interaction"],"name":[5],"type":["dbl"],"align":["right"]}],"data":[{"1":"cost","2":"Treatment cost","3":"0.57","4":"0.57","5":"0.00"},{"1":"severity","2":"Untreated severity","3":"0.12","4":"0.19","5":"0.07"},{"1":"damage","2":"Damage slope","3":"0.12","4":"0.18","5":"0.06"},{"1":"efficacy","2":"Fungicide efficacy","3":"0.09","4":"0.15","5":"0.06"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
   </script>
 </div>
 </div>
@@ -2848,7 +2848,7 @@ Realized value of information:</code></pre>
 <pre><code># A tibble: 4 × 5
   input    label                prcc  lower  upper
   &lt;chr&gt;    &lt;chr&gt;               &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;
-1 cost     Program cost       -0.934 -0.935 -0.933
+1 cost     Treatment cost     -0.934 -0.935 -0.933
 2 severity Untreated severity  0.724  0.720  0.728
 3 damage   Damage slope        0.715  0.711  0.719
 4 efficacy Fungicide efficacy  0.660  0.655  0.665</code></pre>
@@ -2862,7 +2862,7 @@ Sobol indices:</code></pre>
 <pre><code># A tibble: 4 × 5
   input    label              first_order total_order interaction
   &lt;chr&gt;    &lt;chr&gt;                    &lt;dbl&gt;       &lt;dbl&gt;       &lt;dbl&gt;
-1 cost     Program cost            0.571        0.573     0.00200
+1 cost     Treatment cost          0.571        0.573     0.00200
 2 severity Untreated severity      0.125        0.191     0.0666 
 3 damage   Damage slope            0.120        0.183     0.0633 
 4 efficacy Fungicide efficacy      0.0901       0.150     0.0599 </code></pre>
@@ -2874,7 +2874,7 @@ PRCC SE used: 0.004472404 (n = 50000 , p = 3 controlled inputs)</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb158"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb158-1"><a href="#cb158-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_checks</span>(</span>
 <span id="cb158-2"><a href="#cb158-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Paragraph 1: PRCC</span></span>
-<span id="cb158-3"><a href="#cb158-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.5 p1"</span>, <span class="st">"PRCC program cost -0.9"</span>, <span class="sc">-</span><span class="fl">0.9</span>, <span class="fu">pr</span>(<span class="st">"cost"</span>), <span class="dv">1</span>),</span>
+<span id="cb158-3"><a href="#cb158-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.5 p1"</span>, <span class="st">"PRCC treatment cost -0.9"</span>, <span class="sc">-</span><span class="fl">0.9</span>, <span class="fu">pr</span>(<span class="st">"cost"</span>), <span class="dv">1</span>),</span>
 <span id="cb158-4"><a href="#cb158-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.5 p1"</span>, <span class="st">"PRCC untreated severity 0.7"</span>, <span class="fl">0.7</span>, <span class="fu">pr</span>(<span class="st">"severity"</span>), <span class="dv">1</span>),</span>
 <span id="cb158-5"><a href="#cb158-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.5 p1"</span>, <span class="st">"PRCC damage slope 0.7"</span>, <span class="fl">0.7</span>, <span class="fu">pr</span>(<span class="st">"damage"</span>), <span class="dv">1</span>),</span>
 <span id="cb158-6"><a href="#cb158-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">check</span>(<span class="st">"3.5 p1"</span>, <span class="st">"PRCC efficacy 0.6"</span>, <span class="fl">0.6</span>, <span class="fu">pr</span>(<span class="st">"efficacy"</span>), <span class="dv">1</span>),</span>
@@ -2903,7 +2903,7 @@ PRCC SE used: 0.004472404 (n = 50000 , p = 3 controlled inputs)</code></pre>
 <pre><code># A tibble: 19 × 5
    where  claim                                             reported computed
    &lt;chr&gt;  &lt;chr&gt;                                                &lt;dbl&gt;    &lt;dbl&gt;
- 1 3.5 p1 PRCC program cost -0.9                               -0.9     -0.9 
+ 1 3.5 p1 PRCC treatment cost -0.9                             -0.9     -0.9 
  2 3.5 p1 PRCC untreated severity 0.7                           0.7      0.7 
  3 3.5 p1 PRCC damage slope 0.7                                 0.7      0.7 
  4 3.5 p1 PRCC efficacy 0.6                                     0.6      0.7 
@@ -3185,9 +3185,9 @@ Moderators of the slope (levels with fewer than 3 trials dropped):</code></pre>
 </section>
 <section id="additional-checks-and-sensitivity-analyses" class="level1">
 <h1>Additional checks and sensitivity analyses</h1>
-<section id="efficacy-program-and-season" class="level2">
-<h2 class="anchored" data-anchor-id="efficacy-program-and-season">Efficacy: program and season</h2>
-<p>Whether program and season explain efficacy beyond untreated severity (logit scale, trial as random intercept).</p>
+<section id="efficacy-treatment-and-season" class="level2">
+<h2 class="anchored" data-anchor-id="efficacy-treatment-and-season">Efficacy: treatment and season</h2>
+<p>Whether treatment and season explain efficacy beyond untreated severity (logit scale, trial as random intercept).</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb176"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb176-1"><a href="#cb176-1" aria-hidden="true" tabindex="-1"></a>eff_prog <span class="ot">&lt;-</span> treatments <span class="sc">|&gt;</span></span>
 <span id="cb176-2"><a href="#cb176-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
@@ -3489,53 +3489,53 @@ Main vs conditional scenario:</code></pre>
 <span id="cb200-3"><a href="#cb200-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="at">n =</span> <span class="cn">Inf</span>, <span class="at">width =</span> <span class="cn">Inf</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 45 × 5
-   where    claim                                                        
-   &lt;chr&gt;    &lt;chr&gt;                                                        
- 1 2.1      SAD ranges 1-53% (implies no plot above 53%)                 
- 2 3.1 p1   yield max 8,335                                              
- 3 3.1 p1   yield SD 1,255                                               
- 4 3.1 p1   yield 2025/26 mean 5,817                                     
- 5 3.1 p1   yield 2025/26 SD 958.5                                       
- 6 3.1 p1   yield 2022/23 SD 805.5                                       
- 7 3.1 p2   beta0 = 5,609                                                
- 8 3.1 p2   beta0 95% CI lower 5,211                                     
- 9 3.1 p2   beta0 95% CI upper 6,006                                     
-10 3.1 p2   beta1 95% CI 26.0 (weaker end)                               
-11 3.1 p2   beta1 95% CI 41.1 (stronger end)                             
-12 3.1 p2   relative damage 95% CI 0.4                                   
-13 3.1 p2   relative yield min 54.4%                                     
-14 3.1 p2   2024/25 min 54.4%                                            
-15 3.1 p3   between-trial SD intercept 1,210                             
-16 3.1 p3   between-trial SD slope 16.5                                  
-17 3.1 p3   plot-level slope 27.2                                        
-18 3.1 p3   plot + block slope 27.91                                     
-19 3.2 p3   P(loss &gt; 20%) = 0.2                                          
-20 3.2 p3   P(loss &gt; 10%) 95% UI lower 0.3                               
-21 3.2 p3   retained trials UI lower 0.4                                 
-22 3.2 p3   retained trials UI upper 0.7                                 
-23 2.6      programs explain about 5% of variance (variance component, %)
-24 2.6      S0 range from 8.3%                                           
-25 3.3 p1   simulated 10th percentile 67.5 at 20%                        
-26 3.3 p1   simulated median protection 472.5 at 60%                     
-27 3.3 p1   simulated 10th percentile 102 at 60%                         
-28 3.3 p1   observed median 265.5 (5-15%)                                
-29 3.3 p1   observed median 403.5 (15-25%)                               
-30 3.3 p1   observed median 351 (25-35%)                                 
-31 3.3 p2   slope SE = 3                                                 
-32 3.3 p2   intercept 172.5 kg/ha                                        
-33 3.3 p2   intercept SE = 55.5                                          
-34 3.3 p3   600 kg/ha: P = 0.3 at 60%                                    
-35 Abstract 450 kg/ha: about 47% severity                                
-36 3.4 p1   expected protection without information 312                  
-37 3.4 p1   EVPI close to zero below 45 kg/ha                            
-38 3.4 p1   EVPI close to zero above 525 kg/ha                           
-39 3.4 p1   CV retained trials 0.4                                       
-40 3.4 p2   increase up to 2,610 kg/ha                                   
-41 3.4 p2   reduction up to 1,125 kg/ha                                  
-42 3.4 p3   same weaker limit written as 26.0 in Section 3.1             
-43 3.4 p3   stronger damage: max EVPI 79.5                               
-44 3.4 p3   weaker damage: max EVPI 51                                   
-45 3.5 p1   PRCC efficacy 0.6                                            
+   where    claim                                                          
+   &lt;chr&gt;    &lt;chr&gt;                                                          
+ 1 2.1      SAD ranges 1-53% (implies no plot above 53%)                   
+ 2 3.1 p1   yield max 8,335                                                
+ 3 3.1 p1   yield SD 1,255                                                 
+ 4 3.1 p1   yield 2025/26 mean 5,817                                       
+ 5 3.1 p1   yield 2025/26 SD 958.5                                         
+ 6 3.1 p1   yield 2022/23 SD 805.5                                         
+ 7 3.1 p2   beta0 = 5,609                                                  
+ 8 3.1 p2   beta0 95% CI lower 5,211                                       
+ 9 3.1 p2   beta0 95% CI upper 6,006                                       
+10 3.1 p2   beta1 95% CI 26.0 (weaker end)                                 
+11 3.1 p2   beta1 95% CI 41.1 (stronger end)                               
+12 3.1 p2   relative damage 95% CI 0.4                                     
+13 3.1 p2   relative yield min 54.4%                                       
+14 3.1 p2   2024/25 min 54.4%                                              
+15 3.1 p3   between-trial SD intercept 1,210                               
+16 3.1 p3   between-trial SD slope 16.5                                    
+17 3.1 p3   plot-level slope 27.2                                          
+18 3.1 p3   plot + block slope 27.91                                       
+19 3.2 p3   P(loss &gt; 20%) = 0.2                                            
+20 3.2 p3   P(loss &gt; 10%) 95% UI lower 0.3                                 
+21 3.2 p3   retained trials UI lower 0.4                                   
+22 3.2 p3   retained trials UI upper 0.7                                   
+23 2.6      treatments explain about 5% of variance (variance component, %)
+24 2.6      S0 range from 8.3%                                             
+25 3.3 p1   simulated 10th percentile 67.5 at 20%                          
+26 3.3 p1   simulated median protection 472.5 at 60%                       
+27 3.3 p1   simulated 10th percentile 102 at 60%                           
+28 3.3 p1   observed median 265.5 (5-15%)                                  
+29 3.3 p1   observed median 403.5 (15-25%)                                 
+30 3.3 p1   observed median 351 (25-35%)                                   
+31 3.3 p2   slope SE = 3                                                   
+32 3.3 p2   intercept 172.5 kg/ha                                          
+33 3.3 p2   intercept SE = 55.5                                            
+34 3.3 p3   600 kg/ha: P = 0.3 at 60%                                      
+35 Abstract 450 kg/ha: about 47% severity                                  
+36 3.4 p1   expected protection without information 312                    
+37 3.4 p1   EVPI close to zero below 45 kg/ha                              
+38 3.4 p1   EVPI close to zero above 525 kg/ha                             
+39 3.4 p1   CV retained trials 0.4                                         
+40 3.4 p2   increase up to 2,610 kg/ha                                     
+41 3.4 p2   reduction up to 1,125 kg/ha                                    
+42 3.4 p3   same weaker limit written as 26.0 in Section 3.1               
+43 3.4 p3   stronger damage: max EVPI 79.5                                 
+44 3.4 p3   weaker damage: max EVPI 51                                     
+45 3.5 p1   PRCC efficacy 0.6                                              
    reported computed ok   
       &lt;dbl&gt;    &lt;dbl&gt; &lt;lgl&gt;
  1      0        7   FALSE
