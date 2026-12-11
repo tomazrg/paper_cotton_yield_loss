@@ -1,0 +1,250 @@
+where,claim,reported,computed,ok
+2.1,57 fungicide trials,57,57,TRUE
+2.1,four growing seasons,4,4,TRUE
+2.1,14 municipalities,14,14,TRUE
+2.1,four blocks (fewest in any trial),4,4,TRUE
+2.1,four blocks (most in any trial),4,4,TRUE
+2.1,five fungicide programs in 2022/23,5,5,TRUE
+2.1,eight fungicide programs in 2023/24,8,8,TRUE
+2.1,nine fungicide programs in 2024/25,9,9,TRUE
+2.1,nine fungicide programs in 2025/26,9,9,TRUE
+2.1,SAD ranges 1-53% (implies no plot above 53%),0,7,FALSE
+2.2,four trials excluded (yield or severity not recorded),4,4,TRUE
+2.2,53 trials after removing missing data,53,53,TRUE
+2.2,39 trials met the 5 p.p. range criterion,39,39,TRUE
+2.2,14 trials not retained,14,14,TRUE
+Abstract,53 field trials,53,53,TRUE
+3.1 p1,"1,432 plots",1432,1432,TRUE
+3.1 p1,39 retained trials,39,39,TRUE
+3.1 p1,severity min 1.0%,1,1,TRUE
+3.1 p1,severity max 59.4%,59.4,59.4,TRUE
+3.1 p1,severity mean 17.9%,17.9,17.9,TRUE
+3.1 p1,severity SD 11.9%,11.9,11.9,TRUE
+3.1 p1,"yield min 1,611",1611,1611,TRUE
+3.1 p1,"yield max 8,335",8335,8336,FALSE
+3.1 p1,"yield mean 5,097",5097,5097,TRUE
+3.1 p1,"yield SD 1,255",1255,1256,FALSE
+3.1 p1,severity 2023/24 mean 19.9,19.9,19.9,TRUE
+3.1 p1,severity 2023/24 SD 10.8,10.8,10.8,TRUE
+3.1 p1,severity 2024/25 mean 18.7,18.7,18.7,TRUE
+3.1 p1,severity 2024/25 SD 11.3,11.3,11.3,TRUE
+3.1 p1,severity 2025/26 mean 17.4,17.4,17.4,TRUE
+3.1 p1,severity 2025/26 SD 13.4,13.4,13.4,TRUE
+3.1 p1,severity 2022/23 mean 12.5,12.5,12.5,TRUE
+3.1 p1,severity 2022/23 SD 8.1,8.1,8.1,TRUE
+3.1 p1,"yield 2025/26 mean 5,817",5817,5816,FALSE
+3.1 p1,yield 2025/26 SD 958.5,958.5,958,FALSE
+3.1 p1,"yield 2024/25 mean 5,178",5178,5178,TRUE
+3.1 p1,"yield 2024/25 SD 1,131",1131,1131,TRUE
+3.1 p1,"yield 2022/23 mean 5,052",5052,5052,TRUE
+3.1 p1,yield 2022/23 SD 805.5,805.5,805.9,FALSE
+3.1 p1,"yield 2023/24 mean 3,904",3904,3904,TRUE
+3.1 p1,"yield 2023/24 SD 1,003",1003,1003,TRUE
+3.1 p2,"beta0 = 5,609",5609,5610,FALSE
+3.1 p2,"beta0 95% CI lower 5,211",5211,5218,FALSE
+3.1 p2,"beta0 95% CI upper 6,006",6006,6002,FALSE
+3.1 p2,beta1 = 33.6 kg/ha per p.p.,33.6,33.6,TRUE
+3.1 p2,beta1 95% CI 26.0 (weaker end),26,26.1,FALSE
+3.1 p2,beta1 95% CI 41.1 (stronger end),41.1,41.2,FALSE
+3.1 p2,relative damage 0.6% per p.p.,0.6,0.6,TRUE
+3.1 p2,relative damage 95% CI 0.4,0.4,0.5,FALSE
+3.1 p2,relative damage 95% CI 0.7,0.7,0.7,TRUE
+3.1 p2,relative yield about 88% at 20% severity,88,88,TRUE
+3.1 p2,relative yield min 54.4%,54.4,54,FALSE
+3.1 p2,relative yield max 99.8%,99.8,99.8,TRUE
+3.1 p2,relative yield mean 89.2%,89.2,89.2,TRUE
+3.1 p2,relative yield SD 7.7,7.7,7.7,TRUE
+3.1 p2,2024/25 min 54.4%,54.4,54,FALSE
+3.1 p2,2024/25 mean 88.8%,88.8,88.8,TRUE
+3.1 p2,2024/25 SD 7.8,7.8,7.8,TRUE
+3.1 p2,2023/24 min 59.1%,59.1,59.1,TRUE
+3.1 p2,2023/24 mean 85.2%,85.2,85.2,TRUE
+3.1 p2,2023/24 SD 9.3,9.3,9.3,TRUE
+3.1 p2,2022/23 min 75.6%,75.6,75.6,TRUE
+3.1 p2,2022/23 mean 91.2%,91.2,91.2,TRUE
+3.1 p2,2022/23 SD 6.4,6.4,6.4,TRUE
+3.1 p2,2025/26 min 78.3%,78.3,78.3,TRUE
+3.1 p2,2025/26 mean 91.7%,91.7,91.7,TRUE
+3.1 p2,2025/26 SD 5.0,5,5,TRUE
+3.1 p3,"between-trial SD intercept 1,210",1210,1211,FALSE
+3.1 p3,between-trial SD slope 16.5,16.5,16.6,FALSE
+3.1 p3,SD slope about half the mean slope,0.5,0.5,TRUE
+3.1 p3,intercept-slope correlation r = -0.1,-0.1,-0.1,TRUE
+3.1 p3,BLUP slopes negative in all 39 trials (n positive),0,0,TRUE
+3.1 p3,BLUP slopes from 14.0,14,14,TRUE
+3.1 p3,BLUP slopes to 59.2,59.2,59.2,TRUE
+3.1 p3,plot-level slope 27.2,27.2,27.3,FALSE
+3.1 p3,plot-level CI 20.6,20.6,20.6,TRUE
+3.1 p3,plot-level CI 33.9,33.9,33.9,TRUE
+3.1 p3,plot + block slope 27.91,27.91,27.92,FALSE
+3.1 p3,plot + block CI 21.1,21.1,21.1,TRUE
+3.1 p3,plot + block CI 34.7,34.7,34.7,TRUE
+3.1 p3,plot CIs overlap primary CI (1 = yes),1,1,TRUE
+Abstract,about 34 kg/ha per p.p.,34,34,TRUE
+Abstract,0.6% of attainable yield per p.p.,0.6,0.6,TRUE
+2.5,0.004% of draws discarded (A <= 750),0.004,0.004,TRUE
+2.5,untreated checks of all 53 trials,53,53,TRUE
+3.2 p2,median loss 12.0% at 20% severity,12,12,TRUE
+3.2 p2,5th percentile 2.0% at 20%,2,2,TRUE
+3.2 p2,95th percentile 24.5% at 20%,24.5,24.5,TRUE
+3.2 p2,median loss 35.9% at 60% severity,35.9,35.9,TRUE
+3.2 p2,5th percentile 5.9% at 60%,5.9,5.9,TRUE
+3.2 p2,95th percentile 73.6% at 60%,73.6,73.6,TRUE
+3.2 p2,loss > 10%: P >= 0.5 at 17% severity,17,17,TRUE
+3.2 p2,loss > 10%: P >= 0.8 at 30% severity,30,30,TRUE
+3.2 p2,loss > 20%: P >= 0.5 at 34% severity,34,34,TRUE
+3.2 p2,loss > 20%: P >= 0.8 at 59% severity,59,59,TRUE
+3.2 p2,loss > 30% never reaches P = 0.8 (1 = true),1,1,TRUE
+3.2 p2,"at 60%, ~5% of fields lost < 6%",6,6,TRUE
+3.2 p2,2.4% of simulated fields with b > 0,2.4,2.4,TRUE
+3.2 p2,63% of simulated fields > 10% loss at 20%,63,63,TRUE
+3.2 p2,81% of simulated fields > 10% loss at 30%,81,81,TRUE
+3.2 p2,67% of trials (BLUP) > 10% loss at 20%,67,67,TRUE
+3.2 p2,85% of trials (BLUP) > 10% loss at 30%,85,85,TRUE
+3.2 p2,13% of simulated fields > 10% loss at 10%,13,13,TRUE
+3.2 p2,5% of trials (BLUP) > 10% loss at 10%,5,5,TRUE
+3.2 p3,"360 kg/ha at 20% and 3,000 kg/ha",360,360,TRUE
+3.2 p3,"900 kg/ha at 20% and 7,500 kg/ha",900,900,TRUE
+3.2 p3,"1,080 kg/ha at 60% and 3,000 kg/ha",1080,1080,TRUE
+3.2 p3,"2,700 kg/ha at 60% and 7,500 kg/ha",2700,2700,TRUE
+3.2 p3,P(loss > 5%) = 0.7,0.7,0.7,TRUE
+3.2 p3,P(loss > 10%) = 0.5,0.5,0.5,TRUE
+3.2 p3,P(loss > 20%) = 0.2,0.2,0.3,FALSE
+3.2 p3,P(loss > 30%) = 0.1,0.1,0.1,TRUE
+3.2 p3,P(loss > 10%) 95% UI lower 0.3,0.3,0.4,FALSE
+3.2 p3,P(loss > 10%) 95% UI upper 0.7,0.7,0.7,TRUE
+3.2 p3,losses > 30% in about 12% of fields,12,12,TRUE
+3.2 p3,2022/23 untreated severity mean 15.8%,15.8,15.8,TRUE
+3.2 p3,other seasons mean from 25.4%,25.4,25.4,TRUE
+3.2 p3,other seasons mean to 26.1%,26.1,26.1,TRUE
+3.2 p3,2022/23 P(loss > 10%) = 0.34,0.34,0.34,TRUE
+3.2 p3,2022/23 UI lower 0.17,0.17,0.17,TRUE
+3.2 p3,2022/23 UI upper 0.55,0.55,0.55,TRUE
+3.2 p3,beta fit nearly identical (largest difference),0,0,TRUE
+3.2 p3,retained trials mean untreated severity 27.0%,27,27,TRUE
+3.2 p3,all trials mean untreated severity 23.4%,23.4,23.4,TRUE
+3.2 p3,retained trials P(loss > 10%) = 0.64,0.64,0.64,TRUE
+3.2 p3,retained trials UI lower 0.4,0.4,0.5,FALSE
+3.2 p3,retained trials UI upper 0.7,0.7,0.8,FALSE
+Abstract,loss > 10% more likely than not at about 17%,17,17,TRUE
+Abstract,about half of untreated fields lost > 10%,0.5,0.5,TRUE
+Discussion,"at 20%, losses from 2%",2,2,TRUE
+Discussion,"at 20%, losses to 25%",25,25,TRUE
+2.6,n = 319 treatments,319,319,TRUE
+2.6,treatments from 39 trials,39,39,TRUE
+2.6,mean efficacy among programs from 0.35,0.35,0.35,TRUE
+2.6,mean efficacy among programs to 0.48,0.48,0.48,TRUE
+2.6,"programs explain about 5% of variance (R2, %)",5,5,TRUE
+2.6,"programs explain about 5% of variance (variance component, %)",5,4,FALSE
+2.6,Spearman rho efficacy vs S0 = -0.3,-0.3,-0.3,TRUE
+2.6,"constraint to [0.01, 0.99] affected two treatments",2,2,TRUE
+2.6,logit intercept = 0.2,0.2,0.2,TRUE
+2.6,logit slope = -0.02 per p.p.,-0.02,-0.02,TRUE
+2.6,logit slope SE = 0.004,0.004,0.004,TRUE
+2.6,S0 range from 8.3%,8.3,8.2,FALSE
+2.6,S0 range to 58.3%,58.3,58.3,TRUE
+2.6,only four trials with S0 above 45%,4,4,TRUE
+3.3 p1,efficacy mean 42%,42,42,TRUE
+3.3 p1,efficacy median 41%,41,41,TRUE
+3.3 p1,efficacy min 0%,0,0,TRUE
+3.3 p1,efficacy max 92%,92,92,TRUE
+3.3 p1,efficacy in first three seasons 38%,38,38,TRUE
+3.3 p1,efficacy in 2025/26 49%,49,49,TRUE
+3.3 p1,two treatments above their check,2,2,TRUE
+3.3 p1,median efficacy below 25% from 48%,48,48,TRUE
+3.3 p1,median efficacy below 25% to 51%,51,51,TRUE
+3.3 p1,median efficacy above 35% = 34%,34,34,TRUE
+3.3 p1,simulated median protection 276 at 20%,276,276,TRUE
+3.3 p1,simulated 10th percentile 67.5 at 20%,67.5,67.1,FALSE
+3.3 p1,simulated 90th percentile 588 at 20%,588,588,TRUE
+3.3 p1,simulated median protection 472.5 at 60%,472.5,472.2,FALSE
+3.3 p1,simulated 10th percentile 102 at 60%,102,101,FALSE
+3.3 p1,"simulated 90th percentile 1,162 at 60%",1162,1162,TRUE
+3.3 p1,observed median 265.5 (5-15%),265.5,265.9,FALSE
+3.3 p1,observed median 403.5 (15-25%),403.5,404.1,FALSE
+3.3 p1,observed median 351 (25-35%),351,350,FALSE
+3.3 p1,observed median 351 (35-60%),351,351,TRUE
+3.3 p1,24 of 319 treatments below the check,24,24,TRUE
+3.3 p1,"protection > 900 in low-severity trials, S0 from 9.3%",9.3,9.3,TRUE
+3.3 p1,"protection > 900 in low-severity trials, S0 to 14.0%",14,14,TRUE
+3.3 p2,severity reduction explains 87.6%,87.6,87.6,TRUE
+3.3 p2,81.0% with trial-specific slopes,81,81,TRUE
+3.3 p2,slope 23.4 kg/ha per p.p. of reduction,23.4,23.4,TRUE
+3.3 p2,slope SE = 3,3,4,FALSE
+3.3 p2,intercept 172.5 kg/ha,172.5,173.1,FALSE
+3.3 p2,intercept SE = 55.5,55.5,55.6,FALSE
+3.3 p2,yield increase 9.7% on average,9.7,9.7,TRUE
+3.3 p2,yield increase median 8.0%,8,8,TRUE
+3.3 p3,P = 0.5 at 10.0% for 150 kg/ha,10,10,TRUE
+3.3 p3,P = 0.5 at 22.5% for 300 kg/ha,22.5,22.5,TRUE
+3.3 p3,P = 0.5 at 46.5% for 450 kg/ha,46.5,46.5,TRUE
+3.3 p3,600 kg/ha never reaches P = 0.5 (1 = true),1,1,TRUE
+3.3 p3,600 kg/ha: P = 0.3 at 60%,0.3,0.4,FALSE
+3.3 p3,P = 0.8 for 150 kg/ha at 26.5%,26.5,26.5,TRUE
+3.3 p3,P = 0.8 reached only by 150 kg/ha (1 = true),1,1,TRUE
+Abstract,programs reduced severity by 42% on average,42,42,TRUE
+Abstract,programs protected yield by about 10%,10,10,TRUE
+Abstract,150 kg/ha: even odds at 10% severity,10,10,TRUE
+Abstract,450 kg/ha: about 47% severity,47,46,FALSE
+2.8,"prior with one value per trial, 53 trials",53,53,TRUE
+2.8,alternative prior with 39 retained trials,39,39,TRUE
+3.4 p1,expected protection without information 312,312,313,FALSE
+3.4 p1,"with information, return positive up to ~555",555,555,TRUE
+3.4 p1,EVPI close to zero below 45 kg/ha,45,30,FALSE
+3.4 p1,EVPI close to zero above 525 kg/ha,525,540,FALSE
+3.4 p1,maximum EVPI 66 kg/ha,66,66,TRUE
+3.4 p1,at a program cost of 315 kg/ha,315,315,TRUE
+3.4 p1,"mean untreated severity, all trials 23.4%",23.4,23.4,TRUE
+3.4 p1,"mean untreated severity, retained 27.0%",27,27,TRUE
+3.4 p1,CV all trials 0.6,0.6,0.6,TRUE
+3.4 p1,CV retained trials 0.4,0.4,0.5,FALSE
+3.4 p1,retained prior: max EVPI 51,51,51,TRUE
+3.4 p1,retained prior: at 360 kg/ha,360,360,TRUE
+3.4 p2,without information the program is not applied (0 = not applied),0,0,TRUE
+3.4 p2,expected protection below the cost (1 = true),1,1,TRUE
+3.4 p2,decision unchanged in 43.2% of fields,43.2,43.2,TRUE
+3.4 p2,net return increased in 32.9% of fields,32.9,32.9,TRUE
+3.4 p2,"increase up to 2,610 kg/ha",2610,2612,FALSE
+3.4 p2,net return reduced in 24.0% of fields,24,24,TRUE
+3.4 p2,"reduction up to 1,125 kg/ha",1125,1131,FALSE
+3.4 p3,stronger damage slope 41.2,41.2,41.2,TRUE
+3.4 p3,weaker damage slope 26.1,26.1,26.1,TRUE
+3.4 p3,same weaker limit written as 26.0 in Section 3.1,26,26.1,FALSE
+3.4 p3,stronger damage: max EVPI 79.5,79.5,79.6,FALSE
+3.4 p3,stronger damage: at 375 kg/ha,375,375,TRUE
+3.4 p3,weaker damage: max EVPI 51,51,52,FALSE
+3.4 p3,weaker damage: at 240 kg/ha,240,240,TRUE
+Abstract,information worth at most 66 kg/ha,66,66,TRUE
+Discussion,maximum EVPI 51 vs 66 (retained prior),51,51,TRUE
+3.5 p1,PRCC program cost -0.9,-0.9,-0.9,TRUE
+3.5 p1,PRCC untreated severity 0.7,0.7,0.7,TRUE
+3.5 p1,PRCC damage slope 0.7,0.7,0.7,TRUE
+3.5 p1,PRCC efficacy 0.6,0.6,0.7,FALSE
+3.5 p1,cost has the strongest association (1 = true),1,1,TRUE
+3.5 p1,CI width <= 0.01 for all inputs (1 = true),1,1,TRUE
+3.5 p2,cost first order S = 0.57,0.57,0.57,TRUE
+3.5 p2,cost total order ST = 0.57,0.57,0.57,TRUE
+3.5 p2,severity S = 0.12,0.12,0.12,TRUE
+3.5 p2,severity ST = 0.19,0.19,0.19,TRUE
+3.5 p2,damage S = 0.12,0.12,0.12,TRUE
+3.5 p2,damage ST = 0.18,0.18,0.18,TRUE
+3.5 p2,efficacy S = 0.09,0.09,0.09,TRUE
+3.5 p2,efficacy ST = 0.15,0.15,0.15,TRUE
+3.5 p2,three biological inputs explain 33% (first order),33,33,TRUE
+3.5 p2,first-order indices sum to 0.91,0.91,0.91,TRUE
+3.5 p2,about 9% from interactions,9,9,TRUE
+3.5 p2,ST - S < 0.08 for biological inputs (1 = true),1,1,TRUE
+3.5 p2,ST - S sum to more than 9% (1 = true),1,1,TRUE
+3.2 p1,residuals not normal (Shapiro p < 0.05; 1 = true),1,1,TRUE
+3.2 p1,residuals with heavier tails (excess kurtosis > 0; 1 = true),1,1,TRUE
+3.2 p1,random intercepts consistent with normality (p > 0.05; 1 = true),1,1,TRUE
+3.2 p1,random slopes consistent with normality (p > 0.05; 1 = true),1,1,TRUE
+3.2 p1,quadratic term P = 0.13,0.13,0.13,TRUE
+3.2 p1,slope among seasons P = 0.47,0.47,0.47,TRUE
+3.2 p1,slope among states P = 0.08,0.08,0.08,TRUE
+2.7,slope vs mean efficacy: Spearman -0.05,-0.05,-0.05,TRUE
+2.7,slope vs mean efficacy: P = 0.77,0.77,0.77,TRUE
+2.7,slope vs S0: Spearman 0.49,0.49,0.49,TRUE
+2.7,slope vs S0: P = 0.001,0.001,0.001,TRUE
+2.7,39 trials in these correlations,39,39,TRUE
+2.7,USD 170 / USD 0.70 per kg = about 240-260 kg/ha,240,240,TRUE
