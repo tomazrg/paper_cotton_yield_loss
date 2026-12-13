@@ -82,7 +82,7 @@ Yield is converted from arroba per hectare to kg per hectare (1 @ = 15 kg). Trea
 ```{r data}
 kg_per_arroba <- 15
 
-plots <- read_csv("mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE) |>
+plots <- read_csv("data/mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE) |>
   filter(!is.na(prod), !is.na(sev_max)) |>
   dplyr::mutate(prod = prod * kg_per_arroba)
 
@@ -186,6 +186,26 @@ trial_table |>
   filter(Retained == "No")
 ```
 
+```{r}
+raw <- read_csv("data/mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE)
+
+
+sem_dados <- setdiff(unique(raw$ensaio_id), unique(plots$ensaio_id))
+sem_dados
+
+raw |>
+  filter(ensaio_id %in% sem_dados) |>
+  group_by(ensaio_id) |>
+  summarise(
+    n_parcelas = n(),
+    sem_prod = sum(is.na(prod)),
+    sem_sev = sum(is.na(sev_max)),
+    .groups = "drop"
+  )
+```
+
+
+
 ## Verification: Sections 2.1-2.2 (data and trial selection)
 
 Helpers used by every verification chunk. `check()` compares a value written in the article (`reported`) with the value computed from the data (`computed`). `ok = TRUE` means the article value is the computed value rounded to `digits` decimals (use negative `digits` to round to tens, hundreds...). Every row is also stored in `verification`, exported at the end of the document.
@@ -213,7 +233,7 @@ check <- function(where, claim, reported, computed, digits = 1) {
 show_checks <- function(...) print(bind_rows(...), n = Inf, width = Inf)
 
 # Raw file, before removing plots with missing yield or severity
-raw_plots <- read_csv("mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE)
+raw_plots <- read_csv("data/mancha_alvo_parcelas_2022-2026.csv", show_col_types = FALSE)
 
 trials_raw <- raw_plots |>
   distinct(ensaio_id, safra) |>
@@ -2028,3 +2048,83 @@ verification |>
   filter(!ok | is.na(ok)) |>
   print(n = Inf, width = Inf)
 ```
+
+
+```{r}
+# 1. As 15 maiores eficácias observadas
+treatments |>
+  arrange(desc(efficacy)) |>
+  dplyr::select(ensaio_id, safra, trat, sev_check, sev_max, efficacy, gain) |>
+  head(15)
+
+# 2. Quantos tratamentos acima de cada nível de eficácia
+tibble(
+  limiar = c(0.6, 0.7, 0.8, 0.9),
+  n_tratamentos = sapply(limiar, \(x) sum(treatments$efficacy >= x)),
+  n_ensaios = sapply(limiar, \(x) n_distinct(treatments$ensaio_id[treatments$efficacy >= x]))
+)
+
+# 3. Eficácia por programa dentro de cada safra
+# (o mesmo código de trat pode ser outro produto em outra safra)
+treatments |>
+  group_by(safra, trat) |>
+  summarise(
+    n = n(),
+    media = mean(efficacy),
+    mediana = median(efficacy),
+    maxima = max(efficacy),
+    n_acima_70 = sum(efficacy >= 0.7),
+    .groups = "drop"
+  ) |>
+  arrange(desc(media))
+```
+
+```{r}
+# Painel A: eficácia por ensaio, ordenada pela mediana dentro da safra
+eff_trial <- treatments |>
+  mutate(ensaio_id = as.character(ensaio_id)) |>
+  group_by(ensaio_id) |>
+  mutate(med = median(efficacy)) |>
+  ungroup() |>
+  arrange(safra, med) |>
+  mutate(ensaio_id = factor(ensaio_id, levels = unique(ensaio_id)))
+
+pS_a <- ggplot(eff_trial, aes(ensaio_id, 100 * efficacy)) +
+  geom_hline(yintercept = 100 * mean(treatments$efficacy), linetype = 2, linewidth = 0.3, colour = "grey50") +
+  geom_point(aes(fill = sev_check), shape = 21, colour = "grey25", stroke = 0.2, size = 1.8, alpha = 0.85) +
+  stat_summary(fun = median, geom = "point", shape = 95, size = 6, colour = "black") +
+  facet_grid(~ safra, scales = "free_x", space = "free_x") +
+  scale_fill_gradient(low = "#F1E4C8", high = "#5E3A1E", name = lab_sev0) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = "Trial (ordered by median efficacy within season)", y = "Fungicide efficacy (%)", tag = "A") +
+  theme_paper() +
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank(),
+        legend.position = "bottom", legend.key.width = unit(1, "cm"))
+
+# Painel B: eficácia em função de S0, com a curva condicional usada nas simulações
+eff_band <- tibble(
+  sev_check = eff_grid,
+  mean = eff_mean,
+  q10 = apply(eff_matrix, 1, quantile, 0.10),
+  q90 = apply(eff_matrix, 1, quantile, 0.90)
+) |>
+  filter(sev_check >= min(treatments$sev_check), sev_check <= max(treatments$sev_check))
+
+pS_b <- ggplot() +
+  geom_ribbon(data = eff_band, aes(sev_check, ymin = 100 * q10, ymax = 100 * q90), fill = "#3B6E9C", alpha = 0.15) +
+  geom_point(data = treatments, aes(sev_check, 100 * efficacy, colour = safra), size = 1.6, alpha = 0.6) +
+  geom_line(data = eff_band, aes(sev_check, 100 * mean), linewidth = 1, colour = "#3B6E9C") +
+  scale_colour_manual(values = col_season, name = "Season") +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = lab_sev0, y = "Fungicide efficacy (%)", tag = "B") +
+  theme_paper() +
+  theme(legend.position = "bottom")
+
+fig_s_eff <- pS_a / pS_b + plot_layout(heights = c(1, 1))
+
+ggsave("fig/figS_efficacy.png", fig_s_eff, width = 10, height = 8, dpi = 300,
+       device = ragg::agg_png, bg = "white")
+fig_s_eff
+```
+
+

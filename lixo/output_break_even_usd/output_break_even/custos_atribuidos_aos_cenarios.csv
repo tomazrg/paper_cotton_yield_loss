@@ -1,8 +1,0 @@
-cenario,grupo_custo,cost_mean,cost_sd
-Eficácia 30% (r),eficacia,300,30
-Eficácia 50% (r),eficacia,300,30
-Eficácia 70% (r),eficacia,300,30
-Eficácia 90% (r),eficacia,300,30
-Inóculo −50%,inoculo_50,200,20
-Inóculo −75%,inoculo_75,300,30
-Calendário (7/21/35 d; ef. 70%; residual 14 d),calendario,450,45

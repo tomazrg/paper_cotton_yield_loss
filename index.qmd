@@ -1,5 +1,6 @@
 ---
-title: "Quantifying Target Spot Severity, Yield loss, and the Value of Fungicide Control in Cotton"
+title: "Target Spot of Cotton in the Brazilian Cerrado: Yield Loss and
+Fungicide Profitability"
 format:
   html:
     toc: true
@@ -9,7 +10,7 @@ format:
 
 Here, we provide the data and R code used to quantify target spot damage and yield-loss risk in cotton and to evaluate the profitability of fungicide programs and the value of disease information, using hierarchical simulation based on field trials conducted in the Brazilian Cerrado from 2022/23 to 2025/26.
 
-A preprint version of this work is available [here]().
+A preprint version of this work is available [here](https://zenodo.org/records/25139607).
 
 ------------------------------------------------------------------------
 
