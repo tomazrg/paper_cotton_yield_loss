@@ -178,8 +178,8 @@ trial_table <- trial_selection |>
 
 write_csv(trial_table, "data/table_S1_trials_retained.csv")
 
-nrow(trial_table)                     # deve dar 53
-count(trial_table, Retained)          # deve dar 39 Yes e 14 No
+nrow(trial_table)                  
+count(trial_table, Retained)        
 count(trial_table, Season, Retained)
 
 trial_table |> 
@@ -378,8 +378,8 @@ sum(means$relative_yield > 100)   # número excluído
 sum(means$relative_yield <= 100)  # número usado
 ```
 ```{r}
-attr(VarCorr(m)$ensaio_id, "correlation")[1, 2]   # r
-range(trial_fits$slope)                           # faixa dos slopes (use o módulo)
+attr(VarCorr(m)$ensaio_id, "correlation")[1, 2]  
+range(trial_fits$slope)                         
 ```
 
 ## Figure 1
@@ -484,7 +484,7 @@ fig1 <- ((p1a / p1b) | (p1c / p1d)) +
   plot_layout(guides = "collect") &
   theme(legend.position = "bottom")
 
-ggsave("fig/fig1_damage.png", fig1, width = 12, height = 8, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig1_damage.png", fig1, width = 12, height = 8, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig1
 ```
@@ -882,7 +882,7 @@ p2d <- ggplot(filter(risk_curve, scenario == "All trials"), aes(loss, 100 * medi
 fig2 <- (p2a | p2b) / (p2c | p2d)
 
 ggsave("fig/fig2_loss_risk.png", fig2, width = 12,
-       height = 9, dpi = 300, device = ragg::agg_png, bg = "white")
+       height = 9, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig2
 ```
@@ -1101,7 +1101,7 @@ p3b <- ggplot(break_even, aes(sev_check, cost, fill = p)) +
 
 fig3 <- p3a + p3b
 
-ggsave("fig/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig3_break_even.png", fig3, width = 12, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig3
 ```
@@ -1407,7 +1407,7 @@ p4c <- ggplot(slope_draws, aes(slope)) +
 
 fig4 <- (p4a | (p4b / p4c)) + plot_layout(widths = c(1.8, 1))
 
-ggsave("fig/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig4_value_information.png", fig4, width = 10, height = 6, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig4
 ```
@@ -1600,7 +1600,7 @@ p5b <- ggplot(sobol_long, aes(value, label, fill = index)) +
 
 fig5 <- p5a + p5b
 
-ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/fig5_global_sensitivity.png", fig5, width = 10, height = 4.8, dpi = 600, device = ragg::agg_png, bg = "white")
 
 fig5
 ```
@@ -1776,7 +1776,7 @@ p_s3 <- ggplot(re_df, aes(sample = slope)) +
   theme_paper()
 
 fig_s_diag <- p_s1 + p_s2 + p_s3
-ggsave("fig/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/figS_model_checks.png", fig_s_diag, width = 12, height = 4, dpi = 600, device = ragg::agg_png, bg = "white")
 
 write_csv(model_checks, "data/model_checks.csv")
 write_csv(linearity, "data/linearity_test.csv")
@@ -1895,7 +1895,7 @@ p_ind_b <- ggplot(slope_vs_inputs, aes(mean_eff, slope)) +
   labs(x = "Mean efficacy per trial", y = lab_slope, tag = "B") +
   theme_paper()
 
-ggsave("fig/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 300, device = ragg::agg_png, bg = "white")
+ggsave("fig/figS_slope_independence.png", p_ind_a + p_ind_b, width = 9, height = 4, dpi = 600, device = ragg::agg_png, bg = "white")
 
 write_csv(slope_vs_inputs, "data/slope_vs_inputs_by_trial.csv")
 write_csv(slope_independence, "data/slope_independence.csv")
@@ -2065,7 +2065,6 @@ tibble(
 )
 
 # 3. Eficácia por programa dentro de cada safra
-# (o mesmo código de trat pode ser outro produto em outra safra)
 treatments |>
   group_by(safra, trat) |>
   summarise(
@@ -2122,7 +2121,7 @@ pS_b <- ggplot() +
 
 fig_s_eff <- pS_a / pS_b + plot_layout(heights = c(1, 1))
 
-ggsave("fig/figS_efficacy.png", fig_s_eff, width = 10, height = 8, dpi = 300,
+ggsave("fig/figS_efficacy.png", fig_s_eff, width = 10, height = 8, dpi = 600,
        device = ragg::agg_png, bg = "white")
 fig_s_eff
 ```

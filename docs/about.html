@@ -399,11 +399,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(trial_table, <span class="st">"data/table_S1_trials_retained.csv"</span>)</span>
 <span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(trial_table)                     <span class="co"># deve dar 53</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(trial_table)                  </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 53</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(trial_table, Retained)          <span class="co"># deve dar 39 Yes e 14 No</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(trial_table, Retained)        </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div data-pagedtable="false">
   <script data-pagedtable-source="" type="application/json">
@@ -739,11 +739,11 @@ Plots above the 53% limit of the diagrammatic scale:</code></pre>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">attr</span>(<span class="fu">VarCorr</span>(m)<span class="sc">$</span>ensaio_id, <span class="st">"correlation"</span>)[<span class="dv">1</span>, <span class="dv">2</span>]   <span class="co"># r</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">attr</span>(<span class="fu">VarCorr</span>(m)<span class="sc">$</span>ensaio_id, <span class="st">"correlation"</span>)[<span class="dv">1</span>, <span class="dv">2</span>]  </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] -0.1140977</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(trial_fits<span class="sc">$</span>slope)                           <span class="co"># faixa dos slopes (use o módulo)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(trial_fits<span class="sc">$</span>slope)                         </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] -59.19539 -14.03974</code></pre>
 </div>
@@ -849,7 +849,7 @@ Plots above the 53% limit of the diagrammatic scale:</code></pre>
 <span id="cb41-95"><a href="#cb41-95" aria-hidden="true" tabindex="-1"></a>  <span class="fu">plot_layout</span>(<span class="at">guides =</span> <span class="st">"collect"</span>) <span class="sc">&amp;</span></span>
 <span id="cb41-96"><a href="#cb41-96" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"bottom"</span>)</span>
 <span id="cb41-97"><a href="#cb41-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-98"><a href="#cb41-98" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig1_damage.png"</span>, fig1, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">8</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb41-98"><a href="#cb41-98" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig1_damage.png"</span>, fig1, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">8</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb41-99"><a href="#cb41-99" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb41-100"><a href="#cb41-100" aria-hidden="true" tabindex="-1"></a>fig1</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -1466,7 +1466,7 @@ Treatment means with relative yield above 100% (excluded from the summary): 16 o
 <span id="cb60-49"><a href="#cb60-49" aria-hidden="true" tabindex="-1"></a>fig2 <span class="ot">&lt;-</span> (p2a <span class="sc">|</span> p2b) <span class="sc">/</span> (p2c <span class="sc">|</span> p2d)</span>
 <span id="cb60-50"><a href="#cb60-50" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb60-51"><a href="#cb60-51" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig2_loss_risk.png"</span>, fig2, <span class="at">width =</span> <span class="dv">12</span>,</span>
-<span id="cb60-52"><a href="#cb60-52" aria-hidden="true" tabindex="-1"></a>       <span class="at">height =</span> <span class="dv">9</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb60-52"><a href="#cb60-52" aria-hidden="true" tabindex="-1"></a>       <span class="at">height =</span> <span class="dv">9</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb60-53"><a href="#cb60-53" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb60-54"><a href="#cb60-54" aria-hidden="true" tabindex="-1"></a>fig2</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -1888,7 +1888,7 @@ All trials minus beta scenario (medians, by threshold):</code></pre>
 <span id="cb88-31"><a href="#cb88-31" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb88-32"><a href="#cb88-32" aria-hidden="true" tabindex="-1"></a>fig3 <span class="ot">&lt;-</span> p3a <span class="sc">+</span> p3b</span>
 <span id="cb88-33"><a href="#cb88-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb88-34"><a href="#cb88-34" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig3_break_even.png"</span>, fig3, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">6</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb88-34"><a href="#cb88-34" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig3_break_even.png"</span>, fig3, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">6</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb88-35"><a href="#cb88-35" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb88-36"><a href="#cb88-36" aria-hidden="true" tabindex="-1"></a>fig3</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -2500,7 +2500,7 @@ Break-even thresholds and unconditional break-even:</code></pre>
 <span id="cb127-74"><a href="#cb127-74" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb127-75"><a href="#cb127-75" aria-hidden="true" tabindex="-1"></a>fig4 <span class="ot">&lt;-</span> (p4a <span class="sc">|</span> (p4b <span class="sc">/</span> p4c)) <span class="sc">+</span> <span class="fu">plot_layout</span>(<span class="at">widths =</span> <span class="fu">c</span>(<span class="fl">1.8</span>, <span class="dv">1</span>))</span>
 <span id="cb127-76"><a href="#cb127-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb127-77"><a href="#cb127-77" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig4_value_information.png"</span>, fig4, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">6</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb127-77"><a href="#cb127-77" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig4_value_information.png"</span>, fig4, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">6</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb127-78"><a href="#cb127-78" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb127-79"><a href="#cb127-79" aria-hidden="true" tabindex="-1"></a>fig4</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -2833,7 +2833,7 @@ Realized value of information:</code></pre>
 <span id="cb149-32"><a href="#cb149-32" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb149-33"><a href="#cb149-33" aria-hidden="true" tabindex="-1"></a>fig5 <span class="ot">&lt;-</span> p5a <span class="sc">+</span> p5b</span>
 <span id="cb149-34"><a href="#cb149-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb149-35"><a href="#cb149-35" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig5_global_sensitivity.png"</span>, fig5, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="fl">4.8</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb149-35"><a href="#cb149-35" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/fig5_global_sensitivity.png"</span>, fig5, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="fl">4.8</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb149-36"><a href="#cb149-36" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb149-37"><a href="#cb149-37" aria-hidden="true" tabindex="-1"></a>fig5</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -3096,7 +3096,7 @@ PRCC SE used: 0.004472404 (n = 50000 , p = 3 controlled inputs)</code></pre>
 <span id="cb163-115"><a href="#cb163-115" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_paper</span>()</span>
 <span id="cb163-116"><a href="#cb163-116" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb163-117"><a href="#cb163-117" aria-hidden="true" tabindex="-1"></a>fig_s_diag <span class="ot">&lt;-</span> p_s1 <span class="sc">+</span> p_s2 <span class="sc">+</span> p_s3</span>
-<span id="cb163-118"><a href="#cb163-118" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_model_checks.png"</span>, fig_s_diag, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">4</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb163-118"><a href="#cb163-118" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_model_checks.png"</span>, fig_s_diag, <span class="at">width =</span> <span class="dv">12</span>, <span class="at">height =</span> <span class="dv">4</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb163-119"><a href="#cb163-119" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb163-120"><a href="#cb163-120" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(model_checks, <span class="st">"data/model_checks.csv"</span>)</span>
 <span id="cb163-121"><a href="#cb163-121" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(linearity, <span class="st">"data/linearity_test.csv"</span>)</span>
@@ -3290,7 +3290,7 @@ Moderators of the slope (levels with fewer than 3 trials dropped):</code></pre>
 <span id="cb180-42"><a href="#cb180-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Mean efficacy per trial"</span>, <span class="at">y =</span> lab_slope, <span class="at">tag =</span> <span class="st">"B"</span>) <span class="sc">+</span></span>
 <span id="cb180-43"><a href="#cb180-43" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_paper</span>()</span>
 <span id="cb180-44"><a href="#cb180-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb180-45"><a href="#cb180-45" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_slope_independence.png"</span>, p_ind_a <span class="sc">+</span> p_ind_b, <span class="at">width =</span> <span class="dv">9</span>, <span class="at">height =</span> <span class="dv">4</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb180-45"><a href="#cb180-45" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_slope_independence.png"</span>, p_ind_a <span class="sc">+</span> p_ind_b, <span class="at">width =</span> <span class="dv">9</span>, <span class="at">height =</span> <span class="dv">4</span>, <span class="at">dpi =</span> <span class="dv">600</span>, <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb180-46"><a href="#cb180-46" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb180-47"><a href="#cb180-47" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(slope_vs_inputs, <span class="st">"data/slope_vs_inputs_by_trial.csv"</span>)</span>
 <span id="cb180-48"><a href="#cb180-48" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(slope_independence, <span class="st">"data/slope_independence.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -3641,18 +3641,17 @@ Main vs conditional scenario:</code></pre>
 </div>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb207"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb207-1"><a href="#cb207-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Eficácia por programa dentro de cada safra</span></span>
-<span id="cb207-2"><a href="#cb207-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (o mesmo código de trat pode ser outro produto em outra safra)</span></span>
-<span id="cb207-3"><a href="#cb207-3" aria-hidden="true" tabindex="-1"></a>treatments <span class="sc">|&gt;</span></span>
-<span id="cb207-4"><a href="#cb207-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(safra, trat) <span class="sc">|&gt;</span></span>
-<span id="cb207-5"><a href="#cb207-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb207-6"><a href="#cb207-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">n =</span> <span class="fu">n</span>(),</span>
-<span id="cb207-7"><a href="#cb207-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">media =</span> <span class="fu">mean</span>(efficacy),</span>
-<span id="cb207-8"><a href="#cb207-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">mediana =</span> <span class="fu">median</span>(efficacy),</span>
-<span id="cb207-9"><a href="#cb207-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">maxima =</span> <span class="fu">max</span>(efficacy),</span>
-<span id="cb207-10"><a href="#cb207-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_acima_70 =</span> <span class="fu">sum</span>(efficacy <span class="sc">&gt;=</span> <span class="fl">0.7</span>),</span>
-<span id="cb207-11"><a href="#cb207-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb207-12"><a href="#cb207-12" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb207-13"><a href="#cb207-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(media))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb207-2"><a href="#cb207-2" aria-hidden="true" tabindex="-1"></a>treatments <span class="sc">|&gt;</span></span>
+<span id="cb207-3"><a href="#cb207-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(safra, trat) <span class="sc">|&gt;</span></span>
+<span id="cb207-4"><a href="#cb207-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb207-5"><a href="#cb207-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">n =</span> <span class="fu">n</span>(),</span>
+<span id="cb207-6"><a href="#cb207-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">media =</span> <span class="fu">mean</span>(efficacy),</span>
+<span id="cb207-7"><a href="#cb207-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">mediana =</span> <span class="fu">median</span>(efficacy),</span>
+<span id="cb207-8"><a href="#cb207-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">maxima =</span> <span class="fu">max</span>(efficacy),</span>
+<span id="cb207-9"><a href="#cb207-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_acima_70 =</span> <span class="fu">sum</span>(efficacy <span class="sc">&gt;=</span> <span class="fl">0.7</span>),</span>
+<span id="cb207-10"><a href="#cb207-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb207-11"><a href="#cb207-11" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb207-12"><a href="#cb207-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(media))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div data-pagedtable="false">
   <script data-pagedtable-source="" type="application/json">
@@ -3704,7 +3703,7 @@ Main vs conditional scenario:</code></pre>
 <span id="cb208-40"><a href="#cb208-40" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb208-41"><a href="#cb208-41" aria-hidden="true" tabindex="-1"></a>fig_s_eff <span class="ot">&lt;-</span> pS_a <span class="sc">/</span> pS_b <span class="sc">+</span> <span class="fu">plot_layout</span>(<span class="at">heights =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>))</span>
 <span id="cb208-42"><a href="#cb208-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb208-43"><a href="#cb208-43" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_efficacy.png"</span>, fig_s_eff, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>, <span class="at">dpi =</span> <span class="dv">300</span>,</span>
+<span id="cb208-43"><a href="#cb208-43" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"fig/figS_efficacy.png"</span>, fig_s_eff, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>, <span class="at">dpi =</span> <span class="dv">600</span>,</span>
 <span id="cb208-44"><a href="#cb208-44" aria-hidden="true" tabindex="-1"></a>       <span class="at">device =</span> ragg<span class="sc">::</span>agg_png, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
 <span id="cb208-45"><a href="#cb208-45" aria-hidden="true" tabindex="-1"></a>fig_s_eff</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
